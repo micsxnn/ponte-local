@@ -718,11 +718,24 @@ function apiCall(method, urlPath, body) {
         });
         res.on("end", () => {
           const text = Buffer.concat(chunks).toString("utf8");
+          let json = null;
           try {
-            resolve(JSON.parse(text));
-          } catch (_) {
-            reject(new Error("Resposta não é JSON (HTTP " + res.statusCode + ")"));
+            json = JSON.parse(text);
+          } catch (_) {}
+          // v1.20.3: o STATUS HTTP era ignorado — um 401/403/500 com corpo
+          // JSON {"ok":false} era resolvido como se fosse sucesso, e o
+          // chamador achava que o relay tinha aceitado. Agora 4xx/5xx
+          // REJEITA a promise, com o status no erro (e no e.status).
+          if (res.statusCode >= 400) {
+            const msg = json && json.error ? String(json.error) : "HTTP " + res.statusCode;
+            const e = new Error(msg + " (HTTP " + res.statusCode + ")");
+            e.status = res.statusCode;
+            return reject(e);
           }
+          if (json === null) {
+            return reject(new Error("Resposta não é JSON (HTTP " + res.statusCode + ")"));
+          }
+          resolve(json);
         });
       }
     );
@@ -4572,6 +4585,19 @@ function auditarTelaMouse(acao, detalhe) {
   }
 }
 
+// v1.20.3: erro legível quando o caminho não existe (o Node devolvia
+// "ENOENT: no such file or directory, stat '...'" cru, confuso para a IA)
+function statSeguro(rp, rotulo) {
+  try {
+    return fs.statSync(rp);
+  } catch (e) {
+    if (e && e.code === "ENOENT") throw new Error((rotulo || "O caminho") + " não existe: " + rp);
+    if (e && e.code === "EACCES") throw new Error("Sem permissão para acessar: " + rp);
+    if (e && e.code === "ENOTDIR") throw new Error("Um dos componentes do caminho não é uma pasta: " + rp);
+    throw new Error("Falha ao acessar " + (rotulo || "o caminho") + " (" + rp + "): " + (e && e.message ? e.message : e));
+  }
+}
+
 // ---------------------------------------------------------------- ações (whitelist fixa)
 const ACTIONS = {
   ping: async () => {
@@ -4602,7 +4628,7 @@ const ACTIONS = {
 
   list: async (args) => {
     const rp = assertAllowed(args.path || cfg.home);
-    if (!fs.statSync(rp).isDirectory()) throw new Error("Não é uma pasta: " + rp);
+    if (!statSeguro(rp, "A pasta").isDirectory()) throw new Error("Não é uma pasta: " + rp);
     const total = fs.readdirSync(rp).length;
     const names = fs.readdirSync(rp).filter((n) => !BLOCKED_DIRS.has(n)).slice(0, 4000);
     const all = [];
@@ -4625,7 +4651,7 @@ const ACTIONS = {
   read_text: async (args) => {
     if (!args.path) throw new Error("Falta o caminho");
     const rp = assertAllowed(args.path);
-    const s = fs.statSync(rp);
+    const s = statSeguro(rp, "O arquivo");
     if (!s.isFile()) throw new Error("Não é um arquivo");
     const MAX_PEDACO = 2 * 1024 * 1024; // 2 MB por chamada — arquivo pode ter QUALQUER tamanho
     const maxBytes = Math.min(MAX_PEDACO, Math.max(1, Number(args.maxBytes) || 200000));
@@ -4748,7 +4774,16 @@ const ACTIONS = {
   mkdir: async (args) => {
     if (!args.path) throw new Error("Falta o caminho");
     const rp = assertAllowed(args.path);
-    fs.mkdirSync(rp, { recursive: true });
+    // v1.20.3: erro legível em vez de ENOTDIR cru do Node
+    try {
+      fs.mkdirSync(rp, { recursive: true });
+    } catch (e) {
+      if (e && (e.code === "ENOTDIR" || e.code === "EEXIST"))
+        throw new Error("Não dá para criar a pasta — já existe um arquivo com esse nome: " + rp);
+      if (e && e.code === "EACCES")
+        throw new Error("Sem permissão para criar a pasta: " + rp);
+      throw new Error("Falha ao criar a pasta (" + rp + "): " + (e && e.message ? e.message : e));
+    }
     audit({ action: "mkdir", resumo: rp });
     return { path: rp };
   },
@@ -4804,7 +4839,7 @@ const ACTIONS = {
   organize_plan: async (args) => {
     if (!args.path) throw new Error("Falta o caminho");
     const rp = assertAllowed(args.path);
-    if (!fs.statSync(rp).isDirectory()) throw new Error("Não é uma pasta");
+    if (!statSeguro(rp, "A pasta").isDirectory()) throw new Error("Não é uma pasta: " + rp);
     const labels = new Set(GROUPS.map((g) => g[0]));
     const plan = [];
     for (const ent of fs.readdirSync(rp, { withFileTypes: true })) {
@@ -4961,13 +4996,19 @@ const ACTIONS = {
     // caixa s/N no terminal. Recusa também é conversacional: a IA registra
     // {"declined":true} para não insistir em sessões futuras.
     if (args.declined === true || args.declined === "true") {
+      // v1.20.3: recusar o modo deus DESLIGA ele de verdade. Antes o agente
+      // marcava a recusa e devolvia "godMode:false" — mas o modo deus podia
+      // CONTINUAR LIGADO na config (o estado real e o que a IA lia divergiam).
       cfg.godModeDeclined = true;
+      cfg.godMode = false;
       saveConfig(cfg);
-      audit({ action: "god_mode", resumo: "usuário recusou no chat (registrado pela IA)" });
+      audit({ action: "god_mode", resumo: "usuário recusou no chat (modo deus desligado e recusa registrada)" });
+      log("modo deus DESATIVADO — o usuário recusou no chat.");
       return {
         godMode: false,
         godModeDeclined: true,
-        mensagem: "Registrado: usuário recusou o modo deus. A IA não pergunta de novo; basta ele pedir quando quiser.",
+        mensagem:
+          "Registrado: usuário recusou o modo deus. Ele foi desligado e a recusa ficou anotada — a IA não pergunta de novo; basta ele pedir quando quiser.",
       };
     }
     const querLigar = args.enabled === true || args.enabled === "true";
@@ -5121,7 +5162,7 @@ const ACTIONS = {
   read_binary: async (args) => {
     if (!args.path) throw new Error("Falta o caminho");
     const rp = assertAllowed(args.path);
-    const s = fs.statSync(rp);
+    const s = statSeguro(rp, "O arquivo");
     if (!s.isFile()) throw new Error("Não é um arquivo");
     const MAX_PEDACO = 6 * 1024 * 1024; // base64 ~8 MB — cabe na ponte (corpo 12 MB)
     const offset = Math.max(0, Math.floor(Number(args.offset) || 0));
@@ -5158,7 +5199,7 @@ const ACTIONS = {
   file_info: async (args) => {
     if (!args.path) throw new Error("Falta o caminho");
     const rp = assertAllowed(args.path);
-    const s = fs.statSync(rp);
+    const s = statSeguro(rp, "O arquivo");
     const info = { path: rp, pasta: s.isDirectory(), bytes: s.size, mtime: s.mtime.toISOString() };
     if (!s.isFile()) {
       info.tipo = "pasta";
@@ -5898,8 +5939,23 @@ async function processCommand(c) {
       }
     } catch (e) {
       ultimoErro = e;
+      // v1.20.3: 4xx = recusa DEFINITIVA (token errado, comando de outra
+      // lane, id desconhecido). Repetir 3 vezes só gastaria tempo — o erro
+      // vira registro e o lote continua. 5xx/timeout = problema de rede,
+      // aí sim vale tentar de novo.
+      if (e && e.status >= 400 && e.status < 500) {
+        recusaDefinitiva = e.message;
+        log("Relay recusou o resultado do #" + c.id + " (" + e.message + ") — seguindo.");
+        break;
+      }
       if (tent < 2) await sleep(2000 * (tent + 1));
     }
+  }
+  if (!entregue && recusaDefinitiva) {
+    // recusa definitiva: o comando foi RECUSADO (nao entregue) — o relay
+    // nao vai reentregar este id
+    audit({ action: c.action, ok: false, erro: "resultado recusado pelo relay: " + recusaDefinitiva });
+    return { entregue: false, id: c.id, recusaDefinitiva: true };
   }
   if (!entregue) {
     log("Resultado do comando #" + c.id + " NÃO chegou ao relay (3 tentativas: " + ultimoErro.message + ") — o comando voltará pela fila.");
@@ -5978,9 +6034,11 @@ async function main() {
   prepararAgenteNovo()
     .then((r) => {
       if (r && r.atualizou) {
+        const linha = "Nova versao do agente: v" + r.versao;
+        const spaces = Math.max(1, 46 - linha.length);
         console.log("");
         console.log("  ┌──────────────────────────────────────────────┐");
-        console.log("  │  Nova versao do agente: v" + r.versao + "                │");
+        console.log("  │  " + linha + " ".repeat(spaces) + "│");
         console.log("  └──────────────────────────────────────────────┘");
         console.log("    Baixada e validada. Reinicie o agente para usar.");
         console.log("");
@@ -6003,7 +6061,10 @@ async function main() {
       let primeiroSemResultado = null;
       for (const c of res.commands || []) {
         const r = await processCommand(c);
-        if (r && r.entregue === false && primeiroSemResultado == null)
+        // v1.20.3: recusa DEFINITIVA do relay (4xx) nao faz rollback do
+        // cursor — reentregar o comando nao resolveria nada e ele voltaria
+        // para sempre. O relay ja marcou o id como respondido.
+        if (r && r.entregue === false && !r.recusaDefinitiva && primeiroSemResultado == null)
           primeiroSemResultado = c.id;
       }
       cursor =
@@ -6017,10 +6078,18 @@ async function main() {
         log("Conectado à ponte. Deixe esta janela aberta — é por aqui que eu trabalho.");
         connectedOnce = true;
       }
-      await sleep(res.pollMs || 1500);
+      // v1.20.3: teto no pollMs — um relay mal configurado não pode deixar
+      // o agente dormindo horas sem checar a fila
+      await sleep(Math.min(30000, Math.max(500, Number(res.pollMs) || 1500)));
     } catch (e) {
       try { fechaRelatorioVencido(); } catch (_) {} // relay fora do ar também não adia o relatório
       errosSeguidos++;
+      // v1.20.3: zera o cursor na queda de conexão. Se o relay foi reiniciado
+      // com o estado PERDIDO (deploy novo, disco limpo), os ids recomeçam em 1
+      // — e o agente, com o cursor velho (ex.: 50), receberia "nada" para
+      // sempre: a ponte pareceria viva, mas nenhum comando chegaria. O poll
+      // sem cursor (fresh) re-sincroniza com o estado real do relay.
+      cursor = null;
       const recusa = /token/i.test(e.message || "");
       if (recusa) {
         // 401 não é rede: é config errada — aviso forte, sem martelar mudo

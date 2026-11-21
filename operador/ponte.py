@@ -136,11 +136,21 @@ def main():
                     time.sleep(1.5)
                     d = req(f"/api/ponte/results?since={since}")
                     for rr in d["results"]:
-                        set_since(max(since, rr["id"]))
-                        since = max(since, rr["id"])
+                        # v1.20.3: o baseline so avanca até o resultado que
+                        # estamos ESPERANDO. Antes ele advancing para todo id
+                        # visto — e como o poll traz TUDO que chegou depois do
+                        # since, o resultado de um comando PARALELO era
+                        # consumido (sumia do historico) sem nunca ser lido.
                         if rr["id"] == cid:
                             r = rr
+                            set_since(cid)
+                            since = max(since, cid)
                             break
+                        if rr["id"] < cid:
+                            # resultado mais antigo: ja foi tratado por
+                            # outra chamada — pode passar o baseline
+                            set_since(rr["id"])
+                            since = max(since, rr["id"])
                     if r is not None:
                         break
                 if r is None:
@@ -219,13 +229,18 @@ def main():
             time.sleep(1.5)
             d = req(f"/api/ponte/results?since={since}")
             for r in d["results"]:
-                set_since(max(since, r["id"]))
-                since = max(since, r["id"])
+                # v1.20.3: baseline só avança até o resultado esperado (ver
+                # explicação no bloco "pegar" acima)
                 if r["id"] == cid:
+                    set_since(cid)
+                    since = max(since, cid)
                     if not r["ok"]:
                         print("ERRO do agente:", r.get("error")); return 2
                     print(f"OK: {local} ({size} bytes) → {remoto} (substituiu: {(r.get('data') or {}).get('substituiu')})")
                     return 0
+                if r["id"] < cid:
+                    set_since(r["id"])
+                    since = max(since, r["id"])
         print("TEMPO ESGOTADO"); return 3
 
     action = sys.argv[1]
@@ -253,15 +268,21 @@ def main():
         time.sleep(1.5)
         d = req(f"/api/ponte/results?since={since}")
         for r in d["results"]:
-            set_since(max(since, r["id"]))
-            since = max(since, r["id"])
+            # v1.20.3: o baseline avança só até o resultado que estamos
+            # esperando — resultado de comando PARALELO não é consumido
+            # (antes sumia do histórico sem nunca ser lido)
             if r["id"] == cid:
+                set_since(cid)
+                since = max(since, cid)
                 ok = "OK" if r["ok"] else f"ERRO: {r.get('error')}"
                 print(f"← #{cid} [{ok}] ({r.get('durationMs', 0)}ms no seu PC)")
                 # Sem corte prático: pedaços de read_text/read_binary (v1.4.0) chegam
                 # com ~8 MB de base64/texto e precisam sair INTEIROS p/ o chamador.
                 print(json.dumps(r.get("data"), ensure_ascii=False, indent=2)[:16_000_000])
                 return 0 if r["ok"] else 2
+            if r["id"] < cid:
+                set_since(r["id"])
+                since = max(since, r["id"])
     print(f"TEMPO ESGOTADO esperando o resultado do comando #{cid}")
     return 3
 

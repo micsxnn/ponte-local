@@ -9,10 +9,15 @@ Nada é executado no sistema: as sondas só chamam a análise e imprimem
 node auditoria/probe-trava.js        # vetores classicos + leitura de arquivos internos
 node auditoria/probe-indirecao.js    # indirecao de comando, loops, escrita em arquivo de sistema
 node auditoria/probe-legit.js        # comandos legitimos que a trava NAO pode bloquear
-node --experimental-strip-types auditoria/teste-relay.mjs   # relay: lanes, auth e permissoes
+node --experimental-strip-types auditoria/teste-relay.mjs      # relay: lanes, auth e permissoes
+node --experimental-strip-types auditoria/teste-protocolo.mjs   # cursor por ID, recusa definitiva
+node auditoria/teste-cwd.cjs         # validacao de cwd (absoluto e recusado)
+node --experimental-strip-types auditoria/teste-manifesto.mjs   # hashes do manifesto
 ```
 
-Ou, pelo pacote: `npm test` (trava), `npm run test:legit`, `npm run test:relay`.
+Ou, pelo pacote: `npm run test:tudo` (roda a suite inteira), ou individual:
+`npm test`, `npm run test:legit`, `npm run test:cwd`, `npm run test:relay`,
+`npm run test:protocolo`, `npm run test:manifesto`.
 
 - [probe-trava.js](probe-trava.js) — vetores já cobertos pela trava, formas de
   ler a config/log do agente (token) e os casos que passam.
@@ -28,6 +33,16 @@ Ou, pelo pacote: `npm test` (trava), `npm run test:legit`, `npm run test:relay`.
   lane nascida do env, autenticação de admin/agente, isolamento entre lanes
   (comando e resultado), e as **permissões** do snapshot (`0600`), da pasta de
   dados (`0700`) e do contador (`0600`).
+- [teste-protocolo.mjs](teste-protocolo.mjs) — o **protocolo** do relay: o
+  cursor do poll é o **maior ID** (não a contagem — ids não contíguos faziam o
+  cursor passar por cima de comandos pendentes), resultado de outra lane é
+  recusado **com erro** (não drop silencioso) e o comando recusado **não volta
+  pela fila** (não re-executa no PC do usuário).
+- [teste-cwd.cjs](teste-cwd.cjs) — o `cwd` do `run_command`: caminho absoluto
+  é recusado (bug: `path.resolve(home, "/etc")` ignorava a home), caminho
+  relativo que escapa também.
+- [teste-manifesto.mjs](teste-manifesto.mjs) — os hashes SHA-256 do manifesto
+  batem com os arquivos do repo.
 
 Cada linha `PERMITIDO` na auditoria de vetores é um furo: em modo
 autônomo/modo deus o comando roda **sem confirmação humana**. Ao corrigir a
@@ -35,5 +50,6 @@ trava, acrescente o vetor ao
 [agente/teste-trava.cjs](../agente/teste-trava.cjs) antes de mexer no
 `dangerCheck`.
 
-Estado atual (v1.20.1): os vetores da auditoria estão todos `BLOQUEADO` e os
-33 comandos legítimos do `probe-legit.js` passam.
+Estado atual (v1.20.3): os vetores da auditoria estão todos `BLOQUEADO`, os
+33 comandos legítimos do `probe-legit.js` passam, e a suíte completa
+(`npm run test:tudo`) está verde.

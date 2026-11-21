@@ -355,7 +355,7 @@ export function lanesComToken(): string[] {
 }
 
 export const ADMIN_TOKEN = tokensEnv("PONTE_ADMIN_TOKEN")[0] ?? "";
-export const PONTE_VERSION = "1.5.3";
+export const PONTE_VERSION = "1.5.4";
 export const CONNECTED_WINDOW_MS = 45_000;
 
 export function laneForAgent(token: string | null): LaneId | null {
@@ -446,7 +446,13 @@ export function pollCommands(
     (c) => c.lane === lane && !temResultado(s, c.id) && agora - c.ts <= PENDING_MAX_AGE_MS
   );
   const entregues = validos.filter((c) => c.id > cursor);
-  return { commands: entregues, nextCursor: cursor + entregues.length };
+  // v1.20.3: nextCursor e o MAIOR ID entregue, nao a QUANTIDADE entregue.
+  // O agente compara o cursor com ids (c.id > cursor) — devolver a contagem
+  // misturava dois espacos de numero: com ids nao contiguos (fila de varias
+  // lanes, comandos podados) o cursor podia passar por cima de um id ainda
+  // pendente e o comando ficava na fila para sempre.
+  const ultimoId = entregues.length ? entregues[entregues.length - 1].id : cursor;
+  return { commands: entregues, nextCursor: ultimoId };
 }
 
 export function pollFresh(lane: LaneId): { commands: PonteCommand[]; nextCursor: number } {
@@ -455,7 +461,9 @@ export function pollFresh(lane: LaneId): { commands: PonteCommand[]; nextCursor:
   const pendentes = s.commands.filter(
     (c) => c.lane === lane && !temResultado(s, c.id) && agora - c.ts <= PENDING_MAX_AGE_MS
   );
-  return { commands: pendentes, nextCursor: pendentes.length };
+  // v1.20.3: mesmo criterio do poll — o cursor e o maior id, nao a contagem
+  const ultimoId = pendentes.length ? pendentes[pendentes.length - 1].id : 0;
+  return { commands: pendentes, nextCursor: ultimoId };
 }
 
 export function pushResult(r: PonteResult): void {
@@ -516,6 +524,17 @@ export function resultsSince(since: number, lane?: LaneId): PonteResult[] {
   let res = s.results.filter((r) => r.id > since);
   if (lane) res = res.filter((r) => r.lane === lane);
   return res;
+}
+
+// v1.20.3: marca um comando como RESPONDIDO (sem guardar resultado) — usado
+// quando o relay recusa o resultado (id de outra lane). Sem isso, o comando
+// recusado continuava "sem resultado" e voltava pela fila a cada poll fresh,
+// executando de novo no PC do usuario sem parar.
+export function marcarRecusado(id: number): void {
+  const s = ponte();
+  if (!s.respondidos.includes(id)) s.respondidos.push(id);
+  if (s.respondidos.length > 2000) s.respondidos = s.respondidos.slice(-2000);
+  markDirty();
 }
 
 export function markSeen(lane: LaneId): void {

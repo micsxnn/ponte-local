@@ -17,7 +17,7 @@ description: >-
   hospedar nada.
 ---
 
-<!-- skill-version: 4.6.0 -->
+<!-- skill-version: 4.8.0 -->
 
 # Ponte Local — operação remota do PC do usuário
 
@@ -850,7 +850,8 @@ ambos os estilos conforme o SO dele.
 | `mouse_drag` | `{"x":100,"y":100,"x2":800,"y2":600}` | Arrasta de (x, y) até (x2, y2) com o botão pressionado |
 | `keyboard_type` | `{"text":"ola mundo"}` | Digita texto no teclado do usuário (base64 não, é texto puro). O texto passa pela MESMA trava anticatástrofe do `run_command`: digitar `rm -rf /` num terminal é tão destrutivo quanto executar, e é recusado. TAB dentro do texto é recusado (no shell ele completa o comando e a trava não veria o resultado) |
 | `keyboard_key` | `{"key":"enter"}` | Dispara uma tecla ou atalho: `enter`, `backspace`, `delete`, `escape`, `space`, `up`/`down`/`left`/`right`, `home`/`end`, `pageup`/`pagedown`, `f1`..`f12`, e combinações como `ctrl+c`, `ctrl+shift+t`. **Colar (`ctrl+v`, `shift+insert`), TAB e atalhos destrutivos são bloqueados** |
-| `run_command` | `{"command":"...","cwd":"C:\\Users\\u","timeoutMin":3}` | Shell — exige modo habilitado (§ 4.4) |
+| `run_command` | `{"command":"...","cwd":"Downloads","timeoutMin":3}` | Shell — exige modo habilitado (§ 4.4). `cwd` é **relativo à home** (caminho absoluto é recusado); `timeoutMin` padrão 3, teto 30 |
+| `command_stop` | `{}` | Para o comando que está rodando agora (build travado, servidor que não volta): mata o grupo de processos no POSIX e a árvore no Windows. Sem comando em execução, devolve `parou:false` |
 | `god_mode` | `{"enabled":true}` / `{"enabled":false}` / `{"declined":true}` | Protocolo da Lei 3 |
 | `skill_update` | `{}` | Força a atualização do PACOTE INTEIRO da skill (spec principal, variante da máquina, manual do usuário e recursos novos — via o manifesto do repo). Roda sozinho no boot e a cada 60 s |
 | `task_done` | `{"resumo":"..."}` | **Fecha a tarefa** (Lei 1) — ÚLTIMO comando de toda tarefa |

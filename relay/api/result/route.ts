@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { isAgentAuthorized, laneForAgent, markSeen, ponte, pushResult, setAgentInfo } from "@/lib/ponte-store";
+import { isAgentAuthorized, laneForAgent, markSeen, marcarRecusado, ponte, pushResult, setAgentInfo } from "@/lib/ponte-store";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +50,9 @@ export async function POST(req: NextRequest) {
   // v1.5.1: dono por id (lanePorId) — resultado para id de OUTRA lane é recusado
   const cmd = s.commands.find((c) => c.id === body.id);
   if (cmd && cmd.lane !== lane) {
+    // v1.20.3: marca o comando como respondido — sem isso ele voltava pela
+    // fila a cada poll fresh e EXECUTAVA DE NOVO no PC do usuario
+    marcarRecusado(body.id);
     return Response.json({ ok: false, error: "Esse comando pertence a outra lane" }, { status: 403 });
   }
   // v1.5.1: dono por id (lanePorId) — cobre o comando que JÁ SAIU do histórico:
@@ -57,6 +60,7 @@ export async function POST(req: NextRequest) {
   // aceitava resultado de token de qualquer lane.
   const dona = s.lanePorId.get(body.id);
   if (dona && dona !== lane) {
+    marcarRecusado(body.id);
     return Response.json({ ok: false, error: "Esse comando pertence a outra lane" }, { status: 403 });
   }
   const jáTem = s.results.find((r) => r.id === body.id);

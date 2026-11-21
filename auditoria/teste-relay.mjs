@@ -24,7 +24,7 @@ const ok = (cond, msg) => {
   }
 };
 
-ok(mod.PONTE_VERSION === "1.5.3", "versao do relay = 1.5.3 (obtida: " + mod.PONTE_VERSION + ")");
+ok(mod.PONTE_VERSION === "1.5.4", "versao do relay = 1.5.4 (obtida: " + mod.PONTE_VERSION + ")");
 
 // lane derivada do env: PONTE_TOKEN_MAQUINA_1 -> maquina_1
 ok(mod.laneTemToken("maquina_1"), "lane maquina_1 nasceu do env");

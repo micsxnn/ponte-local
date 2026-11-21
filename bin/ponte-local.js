@@ -256,7 +256,7 @@ function imprimirAcoes(filtro, comoJson) {
     ["Tela", ["screenshot", "screenshot_window"]],
     ["Mouse", ["mouse_position", "mouse_move", "mouse_click", "mouse_scroll", "mouse_drag"]],
     ["Teclado", ["keyboard_type", "keyboard_key"]],
-    ["Comando", ["run_command"]],
+    ["Comando", ["run_command", "command_stop"]],
     ["Controle", ["god_mode", "skill_update", "task_done"]],
   ];
   const nomes = new Set(lista.map((a) => a.acao));

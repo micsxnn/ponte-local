@@ -17,7 +17,7 @@ npx ponte-local start --server https://SEU-RELAY --token SEU_TOKEN --save
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-3fb950)](LICENSE)
 [![npm](https://img.shields.io/npm/v/ponte-local?label=npm&color=cb3837)](https://www.npmjs.com/package/ponte-local)
 [![Agente](https://img.shields.io/badge/agente-v1.20.3-3fb950)](agente/agent.js)
-[![Relay](https://img.shields.io/badge/relay-v1.5.3-3fb950)](relay/ponte-store.ts)
+[![Relay](https://img.shields.io/badge/relay-v1.5.4-3fb950)](relay/ponte-store.ts)
 [![Node](https://img.shields.io/badge/node-%E2%89%A5%2018-3fb950)](https://nodejs.org)
 [![Plataformas](https://img.shields.io/badge/plataformas-Linux%20%7C%20Windows%20%7C%20Termux-f59e0b)](#requisitos)
 [![Dependências do agente](https://img.shields.io/badge/depend%C3%AAncias%20do%20agente-0-3fb950)](#vis%C3%A3o-geral)
@@ -467,7 +467,7 @@ node agent.js --server https://SEU-RELAY --token SEU_TOKEN --save
 | **Tela** | `screenshot` (tela inteira) · `screenshot_window` (uma janela, por título/classe/id) |
 | **Mouse** | `mouse_position` (onde está o cursor) · `mouse_move` · `mouse_click` · `mouse_scroll` · `mouse_drag` |
 | **Teclado** | `keyboard_type` (digita texto) · `keyboard_key` (atalhos: enter, tab, backspace, ctrl+c, ctrl+v...) |
-| **Comando** | `run_command` (com os modos acima) |
+| **Comando** | `run_command` (com os modos acima) · `command_stop` (para o comando em execução — build travado, servidor que não volta) |
 | **Controle** | `god_mode` (liga/desliga as confirmações; a IA só ativa após o seu aceite no chat) · `skill_update` (força a atualização do **pacote inteiro** da skill) · `task_done` (fecha a tarefa: o agente grava o relatório TXT e abre na tela do usuário) |
 
 A referência completa, com argumentos exatos, está na
@@ -544,7 +544,7 @@ ponte-local/
 
 | Componente | Versão | O que trouxe |
 |------------|--------|--------------|
-| Agente | **v1.20.3** (atual) | **Profissionalização (v1.20.3)**: `run_command` rejeita `cwd` absoluto (bug: `path.resolve(home, "/etc")` ignorava a home); `stdin` nunca herda do processo do agente (evita travamento em comandos interativos); `pushResult` do relay lança erro 403 em vez de drop silencioso para resultado de lane errada; validação de cwd testada com suíte dedicada; contagem corrigida para 34 ações; todas as versões sincronizadas (agente, package.json, docs). |
+| Agente | **v1.20.3** (atual) | **Auditoria profunda (v1.20.3)**: `run_command` rejeita `cwd` absoluto (bug: `path.resolve(home, "/etc")` ignorava a home); `apiCall` agora respeita o status HTTP (4xx/5xx rejeitam em vez de virarem "sucesso"); o `pollMs` tem teto (relay não deixa o agente dormindo horas); o cursor zera na queda de conexão (relay reiniciado com estado perdido não fazia mais o agente receber nada); `god_mode {"declined":true}` **desliga** o modo deus de verdade (antes só registrava a recusa e devolvia `godMode:false` mentindo); comando recusado pelo relay não volta mais pela fila (não re-executa); erros de arquivo legíveis (sem `ENOENT` cru); `command_stop` documentado; `cwd` documentado como relativo em SKILL.md e agente/SKILL.md; operador `ponte.py` não consome mais o resultado de comando paralelo. Relay v1.5.4: cursor do poll é o **maior ID** (não a contagem). |
 | Agente | v1.20.2 | **Segurança reforçada (v1.20.2)**: o `rm`/`rmdir`/`del` do shell agora passa pela lixeira do agente (reversível com `undo_last`/`restore`); exclusão em área de sistema, home inteira, alias/elevador (`/bin/rm`, `sudo rm`) e variável não resolvida são recusados. Integridade no auto-update: manifesto com hashes SHA-256 (validação ao baixar), hash do `agent.js` conferido, assinatura Ed25519 opcional. Relay: snapshot/contador em 0600, pasta de dados em 0700, aviso quando relay em `http://`. |
 | Agente | v1.20.1 | **Auditoria de segurança (segunda rodada)**: a trava estava lendo o *primeiro token* do comando como "comando real" — e isso deixava passar, no modo autônomo, `busybox rm -rf /`, `r=rm; $r -rf /`, `for f in /etc/*; do rm -rf $f; done` e `awk 'BEGIN{system("rm -rf /")}'`. Agora o comando real é resolvido (alias, variável, loop, `awk system()`), a escrita em arquivo de sistema (redirect, `tee`, `truncate`, `install`, `dd of=`) é recusada, `cd` para fora da home é bloqueado, e a leitura da config/log do agente não passa mais por glob/pasta/`find -exec`. No relay: snapshot e contador em 0600 e pasta de dados em 0700, aviso quando o relay está em `http://` (token em claro) |
 | Agente | v1.20.0 | **`command_stop`**: mata o comando em execução (grupo de processos no POSIX, árvore no Windows) — build travado, servidor que não volta. Corrige também o `ReferenceError` em `run_command` quando o comando falhava (stdout/stderr/exitCode agora chegam à IA) e o TDZ do `child` no callback `fim` |
