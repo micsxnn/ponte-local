@@ -5,8 +5,9 @@
 import fs from "fs";
 import path from "path";
 import os from "os";
+import { fileURLToPath } from "url";
 
-const RAIZ = path.dirname(new URL(import.meta.url).pathname);
+const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), "ponte-relay-"));
 process.env.PONTE_DATA_DIR = DATA;
 process.env.PONTE_ADMIN_TOKEN = "admin-teste";

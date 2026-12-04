@@ -1872,6 +1872,19 @@ const BASH = [
 // input). Guarda o child e o comando, para o agente responder o que parou.
 let comandoEmExecucao = null; // { child, cmdline, cwd, inicio, pid }
 
+// v1.20.0: o poll NAO pode esperar o comando terminar. Antes, um
+// run_command de 30 min travava o poll INTEIRO e o command_stop que a IA
+// mandava depois nunca era entregue (so chegava quando o comando ja
+// tinha acabado — a feature nao parava nada). Agora o poll continua em
+// paralelo e a fila abaixo garante a ORDEM dos comandos comuns.
+let filaComandos = []; // comandos normais aguardando execucao (em ordem)
+let idsRecebidos = new Set(); // ids que o agente tem em maos (na fila ou rodando)
+let idsSemEntrega = new Set(); // ids cujo resultado NAO chegou ao relay (segura o cursor)
+let comandosEmVoo = 0; // processCommand inteiros em andamento
+let acoesEmVoo = 0; // acoes EXECUTANDO agora (run_command, screenshot, ...)
+let filaRodando = false; // o worker da fila ja esta rodando
+let cancelarConfirmacao = null; // cancelador do s/N pendente (v1.20.0)
+
 // v1.20.0: o muro do PowerShell. No Windows, um .ps1 assinado/nao liberado
 // morre com "running scripts is disabled on this system" (a ExecutionPolicy
 // padrao e Restricted). A IA via aquilo e achava que faltava instalar o
@@ -1949,9 +1962,14 @@ function executarComando(cmdline, cwd, timeoutMin) {
     let child = null; // declarado ANTES de 'fim' (o callback le 'child')
     const fim = (err, stdout, stderr) => {
       // v1.20.0: o comando acabou — limpa o registro (command_stop nao tem
-      // mais o que parar)
-      if (comandoEmExecucao && (!comandoEmExecucao.child || comandoEmExecucao.child === child))
-        comandoEmExecucao = null;
+      // mais o que parar). Antes de limpar, guarda se a PARADA foi pedida
+      // pela IA (senão o resultado diria "exit 1" sem explicar o porquê).
+      const reg =
+        comandoEmExecucao && (!comandoEmExecucao.child || comandoEmExecucao.child === child)
+          ? comandoEmExecucao
+          : null;
+      const paradoPorStop = !!(reg && reg.paradoPorStop);
+      if (reg) comandoEmExecucao = null;
       const morto = !!(err && err.killed);
       if (!morto && timerGrupo) {
         clearTimeout(timerGrupo);
@@ -1964,6 +1982,7 @@ function executarComando(cmdline, cwd, timeoutMin) {
         // só é timeout se o relógio confirma (v1.12.0: err.killed também
         // acontece no estouro do maxBuffer, que não é timeout)
         mortoPorTimeout: morto && Date.now() - t0 >= timeoutMin * 60000 - 1500,
+        paradoPorStop: paradoPorStop,
         ms: Date.now() - t0,
       });
     };
@@ -2047,6 +2066,16 @@ function mostraOutput(out) {
 function askYesNo(timeoutS) {
   return new Promise((resolve) => {
     let done = false;
+    // v1.20.0: o command_stop precisa cancelar a confirmação que está na
+    // TELA (comando que travou na hora de pedir o s/N). Sem isso, o stop
+    // só voltaria 60 s depois, quando a caixa expirasse sozinha.
+    const meuCancelador = () => {
+      if (done) return;
+      done = true;
+      console.log("\n(confirmação cancelada pelo command_stop — comando REJEITADO)");
+      cleanup();
+      resolve("n");
+    };
     const onData = (buf) => {
       const t = buf.toString().trim().toLowerCase();
       cleanup();
@@ -2066,8 +2095,13 @@ function askYesNo(timeoutS) {
     function cleanup() {
       clearTimeout(timer);
       process.stdin.removeListener("data", onData);
-      process.stdin.pause();
+      try {
+        process.stdin.pause();
+      } catch (_) {}
+      // só limpa se ainda for o MEU cancelador (pode haver outro s/N depois)
+      if (cancelarConfirmacao === meuCancelador) cancelarConfirmacao = null;
     }
+    cancelarConfirmacao = meuCancelador;
     process.stdin.resume();
     process.stdin.on("data", onData);
   });
@@ -5268,6 +5302,7 @@ const ACTIONS = {
     // v1.20.3: caminhos ABSOLUTOS são rejeitados — path.resolve(home, "/etc")
     // retorna "/etc", ignorando a home. Só aceitamos caminhos relativos
     // resolvidos dentro da home (ou sem cwd, que cai direto na home).
+    const homeRes = path.resolve(cfg.home);
     let cwd;
     if (!args.cwd) {
       cwd = homeRes;
@@ -5280,7 +5315,6 @@ const ACTIONS = {
       if (cwd !== homeRes && !cwd.startsWith(homeRes + path.sep))
         throw new Error("cwd fora do escopo: só posso rodar dentro de " + homeRes);
     }
-    const homeRes = path.resolve(cfg.home);
     const timeoutMin = Math.min(30, Number(args.timeoutMin) || 3);
 
     // ---- v1.18.0: o run_command nao pode LER os segredos do agente ----
@@ -5338,6 +5372,7 @@ const ACTIONS = {
         cwd,
         exitCode: out.code,
         mortoPorTimeout: out.mortoPorTimeout,
+        paradoPorStop: !!out.paradoPorStop,
         ms: out.ms,
         stdout: corta150k(out.stdout),
         stderr: corta150k(out.stderr),
@@ -5376,6 +5411,7 @@ const ACTIONS = {
       cwd,
       exitCode: out.code,
       mortoPorTimeout: out.mortoPorTimeout,
+      paradoPorStop: !!out.paradoPorStop,
       ms: out.ms,
       stdout: corta150k(out.stdout),
       stderr: corta150k(out.stderr),
@@ -5385,6 +5421,20 @@ const ACTIONS = {
     // v1.20.0: para o comando que esta rodando (build infinito, servidor
     // que nao volta, script esperando input). Mata o PROCESSO INTEIRO:
     // no POSIX, o grupo (filhos e netos); no Windows, a arvore (taskkill /T).
+    //
+    // v1.20.0: tambem cancela a confirmacao s/N que estiver na tela — o
+    // comando travou NA HORA de pedir a permissao, entao nao ha processo
+    // para matar: ha uma espera para cancelar.
+    if (cancelarConfirmacao) {
+      cancelarConfirmacao();
+      audit({ action: "command_stop", resumo: "cancelou a confirmacao s/N" });
+      log("Confirmação cancelada — o comando não vai rodar.");
+      return {
+        parou: true,
+        sinal: "confirmação s/N cancelada",
+        motivo: "o comando ainda não tinha começado (aguardava sua confirmação)",
+      };
+    }
     if (!comandoEmExecucao || !comandoEmExecucao.child) {
       audit({ action: "command_stop", resumo: "nenhum comando em execucao" });
       return {
@@ -5402,31 +5452,62 @@ const ACTIONS = {
     const child = comandoEmExecucao.child;
     const win = process.platform === "win32";
     let matou = false;
+    let motivo = "";
     try {
       if (win) {
-        // Windows: mata a arvore de processos (filhos inclusos)
-        await new Promise((resolve) => {
-          execFile("taskkill", ["/T", "/F", "/PID", String(child.pid)], { timeout: 15000 }, () => resolve());
+        // Windows: mata a arvore de processos (filhos inclusos). O taskkill
+        // sai com codigo != 0 quando o processo ja morreu — nesse caso NAO
+        // inventamos um "parou: true".
+        const codigo = await new Promise((resolve) => {
+          execFile(
+            "taskkill",
+            ["/T", "/F", "/PID", String(child.pid)],
+            { timeout: 15000 },
+            (err) => resolve(err ? -1 : 0)
+          );
         });
-        matou = true;
+        matou = codigo === 0;
+        if (!matou) motivo = "o taskkill falhou — o processo já tinha terminado?";
       } else {
-        // POSIX: mata o grupo (o bash e tudo que ele gerou)
-        try {
-          process.kill(-child.pid, "SIGKILL");
-        } catch (_) {
-          child.kill("SIGKILL");
+        // POSIX: mata o grupo (o bash e tudo que ele gerou). O grupo NEM
+        // SEMPRE tem o PID do filho (comandos que chamam setsid, sandboxes,
+        // wrappers): se o kill do grupo falhar, o processo principal pode
+        // estar VIVO — entao tenta o PID direto antes de dizer que acabou.
+        const tentarMatar = (alvo) => {
+          try {
+            process.kill(alvo, "SIGKILL");
+            return true;
+          } catch (_) {
+            return false;
+          }
+        };
+        if (tentarMatar(-child.pid)) {
+          matou = true;
+        } else if (tentarMatar(child.pid)) {
+          // saiu do grupo do proprio pid (setsid/sandbox): matou o principal
+          matou = true;
+        } else {
+          matou = false;
+          motivo = "o comando já tinha terminado (processo não existe mais)";
         }
-        matou = true;
       }
     } catch (e) {
       audit({ action: "command_stop", erro: "falha ao matar: " + e.message });
       return { parou: false, motivo: "nao consegui matar o processo: " + e.message, ...info };
     }
-    comandoEmExecucao = null;
+    if (!matou) {
+      // nada foi morto: o registro so vale se o processo ainda existir
+      comandoEmExecucao = null;
+      audit({ action: "command_stop", resumo: "nada para parar: " + motivo });
+      return { parou: false, motivo: motivo || "não consegui parar o comando", ...info };
+    }
+    // marca o registro: o 'fim' de executarComando limpa e leva o sinal
+    // para o resultado do run_command (a IA precisa saber que PAROU)
+    comandoEmExecucao.paradoPorStop = true;
     audit({ action: "command_stop", resumo: "parou: " + String(info.cmdline).slice(0, 160) });
     log("Comando parado: " + String(info.cmdline).slice(0, 100));
     return {
-      parou: matou,
+      parou: true,
       sinal: win ? "taskkill /T /F" : "SIGKILL no grupo de processos",
       ...info,
     };
@@ -5600,7 +5681,11 @@ function rotuloAcao(a) {
     skill_update: "atualizações da skill",
     god_mode: "mudanças de modo",
     screenshot: "capturas de tela",
-    window_screenshot: "capturas de janela",
+    // v1.20.0: a chave real da ação é screenshot_window (não window_screenshot).
+    // A chave errada estava DUPLICADA no objeto — em JS a segunda vence e a
+    // ação real ficava sem rótulo: o relatório automático contava "ações
+    // \"screenshot_window\"" em vez de "capturas de janela".
+    screenshot_window: "capturas de janela",
     mouse_position: "leituras da posição do mouse",
     mouse_move: "movimentações do mouse",
     mouse_click: "cliques do mouse",
@@ -5608,7 +5693,7 @@ function rotuloAcao(a) {
     mouse_drag: "arrastos do mouse",
     keyboard_type: "digitação de texto",
     keyboard_key: "atalhos de teclado",
-    window_screenshot: "capturas de janela",
+    delete: "exclusões (vão para a lixeira)",
   };
   return rotulos[a] || 'ações "' + a + '"';
 }
@@ -5795,11 +5880,15 @@ function garantirTarefaPara() {
       relatorioEmTela = false;
     }
     lote = { inicio: new Date(), comandos: [], ultimaAtividade: agora };
-  } else if (agora - lote.ultimaAtividade >= TAREFA_GAP_MS) {
+  } else if (agora - lote.ultimaAtividade >= TAREFA_GAP_MS && acoesEmVoo === 0) {
     // pausa longa = a tarefa anterior acabou SEM task_done: o agente fecha
     // sozinho (relatório é obrigatório) e a tarefa nova começa na sequência.
     // O relatório que acabou de abrir fica na tela: fecharRelatorioAnterior
     // só roda no fechamento da PRÓXIMA tarefa.
+    //
+    // v1.20.0: com o poll paralelo, um comando_stop que chega no meio de
+    // um run_command longo não pode fechar a tarefa por baixo — só fecha
+    // quando NENHUMA ação está rodando.
     fecharTarefa(null, true);
     lote = { inicio: new Date(), comandos: [], ultimaAtividade: agora };
   } else {
@@ -5814,8 +5903,13 @@ function fechaRelatorioVencido() {
   // exatamente o buraco que fazia o usuário ficar sem relatório: a v1.10.0
   // só fechava quando o PRÓXIMO comando chegava, e com o agente como serviço
   // (systemd, nunca encerra) uma tarefa esquecida podia não gerar relatório
-  // NUNCA. Roda fora de processCommand, então nenhum comando está em voo
-  // (o loop é sequencial: enquanto um comando executa, não passa aqui).
+  // NUNCA.
+  //
+  // v1.20.0: o poll não é mais bloqueado pelo comando em execução, então
+  // esta vigia passa a rodAR no MEIO de um run_command de 30 min. Sem a
+  // trava abaixo, a tarefa era fechada (com relatório) enquanto o comando
+  // ainda rodava — e o comando depois entrava na tarefa nova.
+  if (comandosEmVoo > 0) return;
   if (!lote || !lote.comandos.length) return;
   const silencioMs = Date.now() - lote.ultimaAtividade;
   if (silencioMs < TAREFA_GAP_MS) return;
@@ -5867,7 +5961,13 @@ let connectedOnce = false;
 
 async function processCommand(c) {
   const t0 = Date.now();
-  const fn = ACTIONS[c.action];
+  // v1.20.0: a whitelist é uma whitelist de verdade. Antes, ACTIONS["constructor"]
+  // (herdado do Object.prototype) era uma função truthy: a ação "constructor"
+  // passava pelo relay (/cmd aceita /^[a-z_]{1,32}$/) e voltava com ok:true
+  // sem executar NADA — a IA acreditava que o efeito aconteceu.
+  const fn = Object.prototype.hasOwnProperty.call(ACTIONS, c.action)
+    ? ACTIONS[c.action]
+    : null;
   let payload;
   if (!fn) {
     payload = {
@@ -5881,6 +5981,7 @@ async function processCommand(c) {
     const gira =
       c.action !== "ping" && c.action !== "task_done" && c.action !== "run_command";
     if (gira) spinnerInicio(c.action);
+    acoesEmVoo++;
     try {
       const data = await fn(c.args || {});
       payload = { id: c.id, ok: true, data, durationMs: Date.now() - t0 };
@@ -5890,6 +5991,7 @@ async function processCommand(c) {
       audit({ action: c.action, ok: false, erro: msg });
       payload = { id: c.id, ok: false, error: msg, durationMs: Date.now() - t0 };
     } finally {
+      acoesEmVoo--;
       if (gira) {
         await spinnerGaranteMinimo();
         spinnerFim();
@@ -5965,6 +6067,48 @@ async function processCommand(c) {
   const estado = payload.ok ? "ok" : "ERRO: " + payload.error;
   log("Comando #" + c.id + " (" + c.action + ") → " + estado);
   return { entregue: true, id: c.id };
+}
+
+// v1.20.0: worker da fila. Executa UM comando por vez, em ordem, sem
+// travar o poll — é ele que substitui o "for + await" do loop antigo.
+// Tudo que entra aqui sai com o id solto (o agente volta a poder receber
+// a reentrega do relay se o resultado não chegou).
+async function executaRecebido(c) {
+  comandosEmVoo++;
+  try {
+    const r = await processCommand(c);
+    // v1.20.3 + fila: se o resultado NAO chegou ao relay e a recusa NAO foi
+    // definitiva (4xx), segura o cursor ate este id. Senao o comando sumiria
+    // (o relay so reentrega o que ainda nao tem resultado). Recusa
+    // definitiva nao segura: o relay ja marcou o id como respondido.
+    if (r && r.entregue === false && !r.recusaDefinitiva) idsSemEntrega.add(c.id);
+    else idsSemEntrega.delete(c.id);
+  } catch (_) {
+    /* processCommand já trata os erros internamente */
+  } finally {
+    comandosEmVoo--;
+    idsRecebidos.delete(c.id);
+  }
+}
+
+// v1.20.0: consome a fila sequencialmente. Só um worker por vez: a ordem
+// que a IA mandou é respeitada (um run_command não começa antes do
+// arquivo que veio antes dele na fila).
+async function drenaFila() {
+  if (filaRodando) return;
+  filaRodando = true;
+  try {
+    while (filaComandos.length) {
+      const c = filaComandos.shift();
+      if (!c) continue;
+      await executaRecebido(c);
+    }
+  } finally {
+    filaRodando = false;
+    // alguém empilhou enquanto o worker saía? pega agora (não deixa
+    // comando preso na fila para sempre)
+    if (filaComandos.length) drenaFila();
+  }
 }
 
 // o agente é um serviço: exceção imprevista registra e CONTINUA (v1.11.0)
@@ -6055,24 +6199,33 @@ async function main() {
       const res = await apiCall("GET", q, null);
       if (!res.ok) throw new Error(res.error || "relay recusou o poll");
       errosSeguidos = 0;
-      // processa o lote inteiro mesmo se um comando falhar; o cursor só
-      // avança até o último resultado CONFIRMADO — comando cujo resultado
-      // não chegou volta pela fila do relay em vez de sumir (v1.11.0)
-      let primeiroSemResultado = null;
+      // v1.20.0: o poll NAO espera o comando terminar.
+      //   - acoes normais vao para a FILA (execucao sequencial, ordem da IA
+      //     preservada — uma de cada vez, como sempre foi);
+      //   - o command_stop e DESPACHADO NA HORA, fora da fila: era
+      //     exatamente ele que nunca chegava a tempo. Antes o poll ficava
+      //     preso no `await` do run_command e o stop so era entregue
+      //     DEPOIS que o comando ja tinha acabado — por isso a acao
+      //     respondia sempre "nenhum comando em execucao".
       for (const c of res.commands || []) {
-        const r = await processCommand(c);
-        // v1.20.3: recusa DEFINITIVA do relay (4xx) nao faz rollback do
-        // cursor — reentregar o comando nao resolveria nada e ele voltaria
-        // para sempre. O relay ja marcou o id como respondido.
-        if (r && r.entregue === false && !r.recusaDefinitiva && primeiroSemResultado == null)
-          primeiroSemResultado = c.id;
+        if (!c || typeof c.id !== "number") continue;
+        if (idsRecebidos.has(c.id)) continue; // ja esta na fila ou rodando
+        idsRecebidos.add(c.id);
+        if (c.action === "command_stop") executaRecebido(c); // fora da fila
+        else filaComandos.push(c);
       }
-      cursor =
-        primeiroSemResultado != null
-          ? Math.max(0, primeiroSemResultado - 1)
-          : res.nextCursor != null
-            ? res.nextCursor
-            : cursor || 0;
+      drenaFila();
+      // o cursor NUNCA passa de um comando que o agente ainda nao confirmou.
+      // O relay novo ja faz isso (nextCursor para no menor id sem
+      // resultado), mas a trava local protege de um relay ANTIGO que
+      // devolvesse um nextCursor adiantado — assim o comando nao se perde
+      // e a reentrega continua funcionando (v1.11.0).
+      let limite = res.nextCursor != null ? res.nextCursor : cursor || 0;
+      let menorDono = null;
+      for (const id of idsRecebidos) if (menorDono === null || id < menorDono) menorDono = id;
+      for (const id of idsSemEntrega) if (menorDono === null || id < menorDono) menorDono = id;
+      if (menorDono !== null && menorDono <= limite) limite = menorDono - 1;
+      cursor = Math.max(0, limite);
       fechaRelatorioVencido(); // relatório obrigatório: não depende de comando novo (v1.10.5)
       if (!connectedOnce) {
         log("Conectado à ponte. Deixe esta janela aberta — é por aqui que eu trabalho.");

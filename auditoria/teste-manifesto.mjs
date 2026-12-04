@@ -4,8 +4,9 @@ import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import os from "os";
+import { fileURLToPath } from "url";
 
-const RAIZ = path.dirname(new URL(import.meta.url).pathname);
+const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 const AGENT_RAIZ = path.join(RAIZ, "..");
 
 function sha256(caminho) {

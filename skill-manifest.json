@@ -23,7 +23,7 @@
     {
       "origem": "agente/agent.js",
       "destino": "agent.js",
-      "sha256": "f9d560c7be4f3d1acc7a12bdc7f086be9ec7fd273b0a732a93b9aa7f2bdbed40",
+      "sha256": "fe926eeaf3a442479332742fbe848ccfa611e1f823023cb87f3455121a04017b",
       "descricao": "O proprio agent.js (auto-update com integridade)"
     }
   ]
