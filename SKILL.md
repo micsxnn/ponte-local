@@ -17,7 +17,7 @@ description: >-
   hospedar nada.
 ---
 
-<!-- skill-version: 4.8.0 -->
+<!-- skill-version: 4.8.1 -->
 
 # Ponte Local — operação remota do PC do usuário
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Teste da trava anticatástrofe (TDD, v1.19.0) — roda com: node teste-trava.cjs
+// Teste da trava anticatástrofe (TDD, v1.20.3) — roda com: node teste-trava.cjs
 // Vetores vindos da auditoria paralela (subagente executou o dangerCheck real).
 const path = require("path");
 const os = require("os");
