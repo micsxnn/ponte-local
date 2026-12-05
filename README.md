@@ -346,6 +346,40 @@ A IA **nunca** roda `start` na VM: `start` é do usuário. Se a IA precisar
 instalar o agente no PC do usuário, ela **manda o comando** pro usuário
 colar no terminal dele — é o Bloco de Entrega da [SKILL.md](SKILL.md).
 
+## App desktop (Linux; Windows é o próximo alvo)
+
+Além do CLI, o lado do usuário tem uma **janela nativa** (Electron) com
+botões de conectar/desconectar, troca de modo, aprovação de comandos e
+auto-update. Fechar a janela esconde para a bandeja; o agente continua
+rodando até você clicar em **Desconectar** (ou sair pelo menu da bandeja).
+
+![Janela do Ponte Local](docs/app-window.png)
+
+| Controle | O que faz |
+|---|---|
+| **Conectar / Desconectar** | sobe/para o `agent.js` (mesma config e mesmos modos do CLI) |
+| **Desligado** | `run=false`: só ações de arquivo, sem shell |
+| **Supervisionado** | cada `run_command` abre uma janela de aprovação no app |
+| **Autônomo** | executa direto, com a trava anticatástrofe |
+| **Deus** | como autônomo, sem confirmação (com aviso e aceite) |
+| **Atualizar** | baixa a nova release do GitHub e aplica ao reiniciar |
+
+O primeiro uso tem um **assistente**: ele gera os tokens (admin e da
+máquina), mostra o bloco `.env` e o checklist para publicar o relay no seu
+servidor. O app **não hospeda o relay** — ele só guia a criação e conecta na
+URL pública.
+
+```bash
+# baixe o AppImage na página de releases e rode:
+chmod +x Ponte-Local-*.AppImage
+./Ponte-Local-*.AppImage
+```
+
+O app compartilha `~/ponte-agent/` com o CLI (`ponte.config.json`,
+`ponte-log.jsonl` e uma cópia local do `agent.js`, que continua se
+auto-atualizando). Detalhes de desenvolvimento e build em
+[app/README.md](app/README.md).
+
 ## Primeiros passos
 
 ### Caminho 0 — `npx` (o mais rápido)

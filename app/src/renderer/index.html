@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'none'"
+    />
+    <title>Ponte Local</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <img class="brand-icon" src="../assets/icon.png" alt="" />
+          <div class="brand-text">
+            <h1>Ponte Local</h1>
+            <p>sua IA opera seu PC pelo chat</p>
+          </div>
+        </div>
+        <div class="top-actions">
+          <span id="update-pill" class="pill update hidden"></span>
+          <span id="app-version" class="pill">app —</span>
+          <button id="settings-btn" class="icon-btn" title="Configurações" aria-label="Configurações">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M19.14 12.94a7.4 7.4 0 0 0 .05-.94 7.4 7.4 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.3 7.3 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.58.24-1.12.56-1.62.94l-2.39-.96a.5.5 0 0 0-.61.22L2.6 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.4 7.4 0 0 0 0 1.88L2.72 14.52a.5.5 0 0 0-.12.64l1.92 3.32c.13.23.4.32.61.22l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.58-.24 1.12-.56 1.62-.94l2.39.96c.23.09.48 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"
+              />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main id="main-view" class="layout hidden">
+        <section class="col-left">
+          <div class="card status-card">
+            <div class="status-top">
+              <span id="status-dot" class="dot"></span>
+              <span id="status-label">Desconectado</span>
+              <span id="status-uptime" class="muted up"></span>
+            </div>
+            <div class="host-line">
+              <span id="hostname">—</span>
+              <span class="sep">·</span>
+              <span id="platform">—</span>
+            </div>
+            <div id="relay-url" class="relay">—</div>
+
+            <div class="meta-grid">
+              <div>
+                <label>Modo</label>
+                <strong id="mode-label">—</strong>
+              </div>
+              <div>
+                <label>Agente</label>
+                <strong id="agent-version">—</strong>
+              </div>
+              <div>
+                <label>PID</label>
+                <strong id="pid">—</strong>
+              </div>
+            </div>
+
+            <div id="status-error" class="alert hidden"></div>
+
+            <div class="actions">
+              <button id="connect-btn" class="btn primary">Conectar</button>
+              <button id="disconnect-btn" class="btn ghost">Desconectar</button>
+            </div>
+          </div>
+
+          <div class="card modes-card">
+            <div class="card-head">
+              <h2>Modo do agente</h2>
+              <span class="hint">muda na hora</span>
+            </div>
+            <div id="mode-control" class="segmented" role="group" aria-label="Modo do agente">
+              <button data-mode="off">Desligado</button>
+              <button data-mode="supervised">Supervisionado</button>
+              <button data-mode="auto">Autônomo</button>
+              <button data-mode="god" class="god">Deus</button>
+            </div>
+            <p id="mode-help" class="mode-help">—</p>
+          </div>
+
+          <div class="card safety-card">
+            <div class="card-head">
+              <h2>Proteções ativas</h2>
+              <span class="hint">no seu PC</span>
+            </div>
+            <ul class="safety-list">
+              <li>
+                <span class="check">✓</span>
+                <div><strong>Escopo na home</strong><span>Nada fora da sua pasta de usuário.</span></div>
+              </li>
+              <li>
+                <span class="check">✓</span>
+                <div><strong>Lixeira com desfazer</strong><span>Exclusões ficam recuperáveis.</span></div>
+              </li>
+              <li>
+                <span class="check">✓</span>
+                <div><strong>Trava anticatástrofe</strong><span>Comandos destrutivos são recusados.</span></div>
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="col-right">
+          <div class="card logs-card">
+            <div class="card-head">
+              <h2>Atividade</h2>
+              <div class="log-actions">
+                <button id="open-data" class="link">Abrir pasta</button>
+                <button id="clear-logs" class="link">Limpar</button>
+              </div>
+            </div>
+            <div id="logs" class="logs" aria-live="polite"></div>
+          </div>
+        </section>
+      </main>
+
+      <section id="setup-view" class="setup hidden">
+        <div class="setup-card">
+          <div class="setup-head">
+            <div class="eyebrow">primeiro passo</div>
+            <h1>Vamos conectar a sua ponte</h1>
+            <p>
+              A ponte tem duas pontas: este app no seu PC e um relay publicado na
+              internet. A IA fala com o relay; o relay fala com este app.
+            </p>
+          </div>
+
+          <div class="tabs">
+            <button id="tab-existing-btn" data-tab="existing" class="active">Já tenho uma ponte</button>
+            <button id="tab-create-btn" data-tab="create">Criar uma ponte</button>
+          </div>
+
+          <div id="tab-existing" class="tab-panel">
+            <form id="form-existing" class="form">
+              <label>
+                URL pública do relay
+                <input id="setup-server" type="url" placeholder="https://ponte.seudominio.com" autocomplete="off" />
+              </label>
+              <label>
+                Token desta máquina
+                <input id="setup-token" type="password" placeholder="cole o token da máquina" autocomplete="off" />
+              </label>
+              <label>
+                Pasta de trabalho (opcional)
+                <input id="setup-home" type="text" placeholder="/home/voce" autocomplete="off" />
+              </label>
+              <div class="form-foot">
+                <span class="muted">Os dados ficam em ~/ponte-agent, com permissão 0600.</span>
+                <button class="btn primary" type="submit">Conectar</button>
+              </div>
+            </form>
+          </div>
+
+          <div id="tab-create" class="tab-panel hidden">
+            <ol class="steps">
+              <li>
+                <strong>Publique o relay num servidor seu</strong>
+                <span>VPS, Railway, Render ou outro host com HTTPS. O app não hospeda o relay.</span>
+                <button id="open-guide" class="link">Abrir guia do relay ↗</button>
+              </li>
+              <li>
+                <strong>Cole estes tokens no <code>.env</code> do relay</strong>
+                <span>Um é o seu (admin); o outro é desta máquina.</span>
+              </li>
+              <li>
+                <strong>Volte com a URL pública e o token da máquina</strong>
+                <span>O app testa a conexão e avisa se o relay recusar.</span>
+              </li>
+            </ol>
+
+            <div class="token-box">
+              <div class="token-row">
+                <div>
+                  <label>Token do admin (para a IA)</label>
+                  <code id="token-admin">—</code>
+                </div>
+                <button class="link" data-copy="admin">copiar</button>
+              </div>
+              <div class="token-row">
+                <div>
+                  <label>Token da máquina (para este app)</label>
+                  <code id="token-agent">—</code>
+                </div>
+                <button class="link" data-copy="agent">copiar</button>
+              </div>
+              <button id="gen-tokens" class="btn ghost small">Gerar novos tokens</button>
+            </div>
+
+            <pre id="env-block" class="env-block">—</pre>
+            <button id="copy-env" class="btn ghost small">Copiar bloco .env</button>
+
+            <form id="form-create" class="form create-form">
+              <label>
+                URL pública do relay (depois de publicar)
+                <input id="create-server" type="url" placeholder="https://ponte.seudominio.com" autocomplete="off" />
+              </label>
+              <label>
+                Token desta máquina
+                <input id="create-token" type="password" placeholder="o token de cima" autocomplete="off" />
+              </label>
+              <div class="form-foot">
+                <span class="muted">Você pode conectar depois; os tokens ficam salvos aqui.</span>
+                <button class="btn primary" type="submit">Conectar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <span>Ponte Local · agente <strong id="footer-agent">—</strong></span>
+        <span id="footer-data" class="muted">—</span>
+      </footer>
+    </div>
+
+    <!-- Configurações -->
+    <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 id="settings-title">Configurações</h2>
+          <button class="icon-btn close" data-close="settings-modal" aria-label="Fechar">×</button>
+        </div>
+        <form id="form-settings" class="form">
+          <label>
+            URL pública do relay
+            <input id="settings-server" type="url" placeholder="https://ponte.seudominio.com" />
+          </label>
+          <label>
+            Token da máquina
+            <input id="settings-token" type="password" placeholder="•••••••• (manter o atual)" />
+          </label>
+          <label>
+            Pasta de trabalho
+            <input id="settings-home" type="text" placeholder="/home/voce" />
+          </label>
+          <div class="form-foot">
+            <span class="muted">Deixe o token em branco para manter o que já está salvo.</span>
+            <button class="btn primary" type="submit">Salvar</button>
+          </div>
+        </form>
+        <div class="settings-meta">
+          <div><span>App</span><strong id="settings-app-version">—</strong></div>
+          <div><span>Agente</span><strong id="settings-agent-version">—</strong></div>
+          <div><span>Dados</span><strong id="settings-data">—</strong></div>
+        </div>
+        <div class="settings-actions">
+          <button id="check-update" class="btn ghost small">Verificar atualizações</button>
+          <button id="open-data-settings" class="btn ghost small">Abrir pasta de dados</button>
+          <button id="quit-app" class="btn danger small">Sair do app</button>
+        </div>
+        <p id="update-detail" class="muted update-detail"></p>
+      </div>
+    </div>
+
+    <!-- Confirmação do modo deus -->
+    <div id="god-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="god-title">
+      <div class="modal-card small-card">
+        <div class="modal-head">
+          <h2 id="god-title">Ativar o modo Deus?</h2>
+        </div>
+        <p>
+          A IA passa a executar <strong>todos</strong> os comandos sem pedir
+          confirmação. A trava anticatástrofe, o escopo na home, a lixeira e o
+          log continuam ativos.
+        </p>
+        <p class="muted">
+          Use só enquanto estiver acompanhando a tarefa. Você pode voltar para
+          supervisionado a qualquer momento.
+        </p>
+        <div class="modal-actions">
+          <button class="btn ghost" data-close="god-modal">Cancelar</button>
+          <button id="confirm-god" class="btn danger">Ativar modo Deus</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Aprovação de comando (modo supervisionado) -->
+    <div id="approval-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="approval-title">
+      <div class="modal-card approval-card">
+        <div class="modal-head">
+          <h2 id="approval-title">A IA quer rodar um comando</h2>
+          <span id="approval-countdown" class="countdown">60s</span>
+        </div>
+        <div class="approval-meta">
+          <span><strong>Pasta:</strong> <code id="approval-cwd">—</code></span>
+          <span><strong>Timeout:</strong> <span id="approval-timeout">—</span></span>
+        </div>
+        <pre id="approval-command" class="approval-command">—</pre>
+        <p class="muted">Sem resposta em 60 s, o comando é rejeitado automaticamente.</p>
+        <div class="modal-actions">
+          <button id="reject-command" class="btn ghost">Rejeitar</button>
+          <button id="approve-command" class="btn primary">Aprovar e rodar</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status"></div>
+
+    <script src="renderer.js"></script>
+  </body>
+</html>

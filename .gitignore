@@ -8,6 +8,7 @@ ponte-log.jsonl*
 ponte.config.json
 relatorio-ponte*.txt
 node_modules/
+app/dist/
 *.tgz
 .DS_Store
 RELEASE_NOTES.md
