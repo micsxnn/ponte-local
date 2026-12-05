@@ -9,6 +9,10 @@ ponte.config.json
 relatorio-ponte*.txt
 node_modules/
 app/dist/
+app/.build/
+app/.build-venv/
+app/resources/node
+app/resources/agent.js
 *.tgz
 .DS_Store
 RELEASE_NOTES.md

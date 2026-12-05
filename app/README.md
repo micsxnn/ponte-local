@@ -1,49 +1,85 @@
-# Ponte Local — app desktop
+# Ponte Local — app desktop nativo
 
-Janela nativa (Electron) para o lado **usuário** do Ponte Local: conectar e
-desconectar o agente, alternar os modos, aprovar comandos do modo
-supervisionado e receber atualizações automáticas.
+Janela **GTK4 + libadwaita** para o lado usuário do Ponte Local. Usa os
+widgets nativos do sistema (sem HTML/Electron), ícones SF Symbols e o mesmo
+`agent.js` do CLI.
 
 O relay continua sendo hospedado por você num servidor. O app **não** hospeda
 o relay; ele guia a criação (tokens + checklist) e depois conecta na URL
 pública.
 
-## Rodar em desenvolvimento
+## Requisitos (desenvolvimento)
+
+- Python 3
+- PyGObject (`python3-gobject`)
+- GTK 4 e libadwaita (`gtk4`, `libadwaita`)
+- Node.js (ou use o Node empacotado pelo build)
+
+No CachyOS/Arch:
+
+```bash
+sudo pacman -S python-gobject gtk4 libadwaita nodejs
+```
+
+## Rodar
 
 ```bash
 cd app
-npm install
-npm start
+python3 app.py
 ```
 
-Se o `electron` não baixar o binário (alguns ambientes bloqueiam install
-scripts), rode uma vez:
+O app compartilha `~/ponte-agent/` com o CLI. Para testar em uma pasta
+isolada:
 
 ```bash
-node node_modules/electron/install.js
+PONTE_HOME=/tmp/ponte-teste python3 app.py
 ```
 
 ## Testes
 
 ```bash
-npm test          # config, versões e ciclo de vida do agente (fake)
-npm run build     # gera dist/Ponte-Local-<versao>.AppImage
-npm run screenshot -- /tmp/ponte.png   # print da interface em modo demo
+python3 -m unittest discover -s tests -v
+```
+
+Os testes cobrem a config (modo, token, versões) e o parser do agente
+(inclusive a aprovação s/N do modo supervisionado).
+
+## Build do AppImage
+
+```bash
+cd app
+./build-appimage.sh
+```
+
+O script:
+
+1. copia o `agent.js` do repositório para os recursos;
+2. baixa um Node portátil (v24) para o app não depender de Node no PC;
+3. roda o PyInstaller (venv de build com `--system-site-packages`);
+4. remove temas/locales/GTK3 desnecessários para enxugar o pacote;
+5. monta o AppDir com AppRun/desktop/ícone;
+6. gera `dist/Ponte-Local-<versao>.AppImage` e `dist/latest-linux.yml`.
+
+O PyInstaller precisa do `pyinstaller` no venv de build; o script cria
+`.build-venv` automaticamente. Para usar um já instalado:
+
+```bash
+PYINSTALLER=/caminho/para/pyinstaller ./build-appimage.sh
 ```
 
 ## O que o app faz
 
 | Controle | Ação |
 |---|---|
-| **Conectar** | grava a config e sobe o `agent.js` (mesmo arquivo do CLI) |
+| **Conectar** | grava a config e sobe o `agent.js` |
 | **Desconectar** | encerra o agente com SIGTERM e espera o relatório |
 | **Desligado** | `run=false` — só ações de arquivo |
 | **Supervisionado** | `run=true, auto=false` — cada comando abre uma janela de aprovação |
 | **Autônomo** | `run=true, auto=true` — executa direto, com a trava anticatástrofe |
 | **Deus** | `godMode=true` — como autônomo, sem confirmação (com aviso) |
-| **Atualizar** | `electron-updater` baixa a release do GitHub e aplica ao reiniciar |
+| **Atualizar** | baixa `latest-linux.yml` da última release do GitHub, confere o SHA-512 e substitui o AppImage |
 
-O app e o CLI compartilham a mesma pasta de dados:
+O app e o CLI compartilham:
 
 ```
 ~/ponte-agent/
@@ -56,35 +92,24 @@ O `agent.js` que vem dentro do AppImage é copiado para essa pasta na primeira
 execução (ou quando o do app é mais novo). Se o agente já se auto-atualizou
 para uma versão maior, o app não faz downgrade.
 
-## Primeiro uso
+## Interface nativa
 
-1. Abra o app → **Criar uma ponte**.
-2. Gere os tokens: um **admin** (para a IA) e um **da máquina** (para o app).
-3. Publique o relay num servidor seu e cole o bloco `.env` lá.
-4. Volte com a URL pública e o token da máquina → **Conectar**.
+- `Adw.ApplicationWindow` / `Adw.PreferencesPage` / `Adw.ActionRow`
+- `Adw.ComboRow` para os modos
+- `Adw.AlertDialog` para aprovação de comando e confirmações
+- `Adw.PreferencesDialog` para configurações
+- `Adw.Banner` para atualização disponível
+- Ícones SF Symbols renderizados a partir de SVG (ver
+  `resources/icons/README.md`)
 
-Quem já tem a ponte usa a aba **Já tenho uma ponte**.
-
-## Estrutura
-
-```
-src/
-  main.js            janela, bandeja, IPC, updater, print de teste
-  preload.js         ponte estreita entre renderer e main
-  agent-manager.js   spawn/stop, modos, parsing do log e aprovação s/N
-  config.js          ponte.config.json (0600), merge sem apagar token
-  versions.js        comparação de versões do agent.js
-  updater.js         electron-updater (GitHub Releases)
-  renderer/          HTML/CSS/JS puro, sem framework
-build/               ícone (SVG/PNG) e recursos do electron-builder
-```
+A aparência segue o tema claro/escuro do sistema; não há CSS customizado.
 
 ## Release
 
-O AppImage é gerado por `electron-builder` e publicado como asset da release
-do GitHub junto de `latest-linux.yml`. O `electron-updater` usa esse arquivo
-como feed. O auto-update só funciona no app empacotado (em dev ele fica
-desligado).
+O AppImage e o `latest-linux.yml` são anexados à release do GitHub. O app
+consulta a última release; o formato do feed é compatível com o antigo
+electron-updater, então quem estava na 1.0.0 (Electron) também consegue
+atualizar para a 2.0.0 nativa.
 
-Windows (NSIS) é o próximo alvo: a mesma base Electron, trocando o target no
-`package.json`.
+Windows (NSIS ou MSI) é o próximo alvo; a interface é portável, mas o
+empacotamento GTK/Python no Windows ainda precisa ser feito.

@@ -1,5 +1,10 @@
 # Ponte Local App — Implementation Plan
 
+> **Atualização (v2.0.0):** a primeira versão saiu em Electron; depois a UI foi
+> reescrita em **GTK4 + libadwaita** (widgets nativos, Python/PyGObject) e os
+> ícones passaram a ser SF Symbols. O plano abaixo descreve a primeira
+> tentativa (Electron); o código atual está em `app/ponte_local/`.
+
 > **For agentic workers:** Execute task-by-task. Steps use checkbox (`- [ ]`)
 > syntax for tracking. The user opted out of questions; build, verify, release.
 

@@ -348,10 +348,11 @@ colar no terminal dele — é o Bloco de Entrega da [SKILL.md](SKILL.md).
 
 ## App desktop (Linux; Windows é o próximo alvo)
 
-Além do CLI, o lado do usuário tem uma **janela nativa** (Electron) com
-botões de conectar/desconectar, troca de modo, aprovação de comandos e
-auto-update. Fechar a janela esconde para a bandeja; o agente continua
-rodando até você clicar em **Desconectar** (ou sair pelo menu da bandeja).
+Além do CLI, o lado do usuário tem uma **janela nativa GTK4/libadwaita**
+(widgets do sistema, sem HTML/Electron) com botões de conectar/desconectar,
+troca de modo, aprovação de comandos e auto-update. A aparência segue o tema
+claro/escuro do sistema e os ícones são SF Symbols (Apple). Minimize a janela
+para continuar; fechar pede confirmação e desconecta o agente.
 
 ![Janela do Ponte Local](docs/app-window.png)
 
