@@ -1,168 +1,167 @@
+Read this in Portuguese: [README.pt-BR.md](README.pt-BR.md)
+
 <div align="center">
 
 <img src="docs/banner.svg" alt="Ponte Local" width="100%"/>
 
-**Sua IA opera seu PC pelo chat. As travas de segurança rodam no seu PC.**
+**Your AI operates your PC through chat. The security locks run on your PC.**
 
-Instale em um comando, sem instalar nada — **no seu PC físico**:
+Install with a single command, without installing anything — **on your physical PC**:
 
 ```bash
-npx ponte-local start --server https://SEU-RELAY --token SEU_TOKEN --save
+npx ponte-local start --server https://YOUR-RELAY --token YOUR_TOKEN --save
 ```
 
-> Este pacote é **híbrido**: o mesmo `npx` serve a dois lados diferentes.
-> A [IA que opera na VM](#dois-lados-dois-comandos) usa `npx ponte-local
-> skill` — um comando **só de leitura**, que não sobe nada no seu PC.
+> This package is **hybrid**: the same `npx` serves two different sides.
+> The [AI that operates in the VM](#two-sides-two-commands) uses `npx ponte-local
+> skill` — a **read-only** command that uploads nothing to your PC.
 
-[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-3fb950)](LICENSE)
+[![MIT License](https://img.shields.io/badge/licen%C3%A7a-MIT-3fb950)](LICENSE)
 [![npm](https://img.shields.io/npm/v/ponte-local?label=npm&color=cb3837)](https://www.npmjs.com/package/ponte-local)
-[![Agente](https://img.shields.io/badge/agente-v1.20.3-3fb950)](agente/agent.js)
+[![Agent](https://img.shields.io/badge/agente-v1.20.3-3fb950)](agente/agent.js)
 [![Relay](https://img.shields.io/badge/relay-v1.5.4-3fb950)](relay/ponte-store.ts)
 [![Node](https://img.shields.io/badge/node-%E2%89%A5%2018-3fb950)](https://nodejs.org)
-[![Plataformas](https://img.shields.io/badge/plataformas-Linux%20%7C%20Windows%20%7C%20Termux-f59e0b)](#requisitos)
-[![Dependências do agente](https://img.shields.io/badge/depend%C3%AAncias%20do%20agente-0-3fb950)](#vis%C3%A3o-geral)
-[![IA-ready](https://img.shields.io/badge/IA--ready-SKILL.md-e3b341)](SKILL.md)
-[![PRs bem-vindos](https://img.shields.io/badge/PRs-bem--vindos-f0883e)](#contribuindo)
+[![Platforms](https://img.shields.io/badge/plataformas-Linux%20%7C%20Windows%20%7C%20Termux-f59e0b)](#requirements)
+[![Agent dependencies](https://img.shields.io/badge/depend%C3%AAncias%20do%20agente-0-3fb950)](#overview)
+[![AI-ready](https://img.shields.io/badge/IA--ready-SKILL.md-e3b341)](SKILL.md)
+[![PRs welcome](https://img.shields.io/badge/PRs-bem--vindos-f0883e)](#contributing)
 
 </div>
 
 ---
 
-> **Você é uma IA** (Claude, ChatGPT, Gemini, Cursor, agente de código)? Leia
-> [`SKILL.md`](SKILL.md) primeiro. A skill traz o passo a passo de instalação,
-> o que pedir ao usuário, a tabela das 34 ações e as regras de segurança.
-> Comece pela Regra de Ouro #0: pergunte se o PC é Windows ou Linux.
+> **Are you an AI** (Claude, ChatGPT, Gemini, Cursor, coding agent)? Read
+> [`SKILL.md`](SKILL.md) first. The skill has the step-by-step installation,
+> what to ask the user, the table of the 34 actions, and the security rules.
+> Start with Golden Rule #0: ask whether the PC is Windows or Linux.
 
-## Sumário
+## Contents
 
-1. [Visão geral](#visão-geral)
-2. [Como funciona](#como-funciona)
-3. [Destaques](#destaques)
-4. [Segurança em camadas](#segurança-em-camadas)
-5. [Os 4 modos do `run_command`](#os-4-modos-do-run_command)
-6. [Requisitos](#requisitos)
-7. [Primeiros passos](#primeiros-passos)
-8. [As 34 ações do agente](#as-34-ações-do-agente)
-9. [Estrutura do repositório](#estrutura-do-repositório)
-10. [Destaques por versão](#destaques-por-versão)
-11. [Perguntas frequentes](#perguntas-frequentes)
-12. [Aviso legal, privacidade e uso responsável](#aviso-legal-privacidade-e-uso-responsável)
-13. [Contribuindo](#contribuindo)
-14. [Segurança](#segurança)
-15. [Licença](#licença)
+1. [Overview](#overview)
+2. [How it works](#how-it-works)
+3. [Highlights](#highlights)
+4. [Layered security](#layered-security)
+5. [The 4 `run_command` modes](#the-4-run_command-modes)
+6. [Requirements](#requirements)
+7. [Getting started](#getting-started)
+8. [The agent's 34 actions](#the-agents-34-actions)
+9. [Repository structure](#repository-structure)
+10. [Highlights by version](#highlights-by-version)
+11. [FAQ](#faq)
+12. [Legal notice, privacy, and responsible use](#legal-notice-privacy-and-responsible-use)
+13. [Contributing](#contributing)
+14. [Security](#security)
+15. [License](#license)
 
-## Visão geral
+## Overview
 
-**Ponte Local** liga a sua IA ao **seu** computador. Um agente de um arquivo só
-(`agent.js`, Node puro, **zero dependências**) roda no seu PC e conversa com a
-sua IA por meio de um relay — rotas de API Next.js hospedadas numa VM que
-**você** controla. A IA enfileira comandos; o agente busca, executa
-localmente e devolve o resultado.
+**Ponte Local** connects your AI to **your** computer. A single-file agent
+(`agent.js`, pure Node, **zero dependencies**) runs on your PC and talks to
+your AI through a relay — Next.js API routes hosted on a VM that
+**you** control. The AI queues commands; the agent fetches them, runs them
+locally, and returns the result.
 
-O agente só abre conexões **de saída**, com poll a cada 1,5 s. Por isso
-funciona atrás de NAT e de firewall doméstico: nenhuma porta aberta, nenhum
-SSH, nada para configurar no roteador.
+The agent only opens **outbound** connections, polling every 1.5 s. That is
+why it works behind NAT and a home firewall: no open ports, no
+SSH, nothing to configure on the router.
 
-| Componente | Onde roda | Tecnologia | Papel |
+| Component | Where it runs | Technology | Role |
 |------------|-----------|------------|-------|
-| **Agente** — `agent.js` | no seu PC | Node.js 18+, 1 arquivo, 0 dependências | executa as 34 ações localmente, com escopo, lixeira e trava anticatástrofe no próprio processo |
-| **Relay** — `ponte-store.ts` + rotas | na sua VM/servidor | Next.js (API routes) | fila por máquina (lane), sequência persistida em disco, painel de status |
-| **Operador** — `ponte.py` | na sua VM/servidor | Python 3, só biblioteca padrão | CLI para injetar comandos e ler resultados pelo terminal |
+| **Agent** — `agent.js` | on your PC | Node.js 18+, 1 file, 0 dependencies | runs the 34 actions locally, with scope, trash, and anti-catastrophe lock in its own process |
+| **Relay** — `ponte-store.ts` + routes | on your VM/server | Next.js (API routes) | queue per machine (lane), sequence persisted to disk, status panel |
+| **Operator** — `ponte.py` | on your VM/server | Python 3, standard library only | CLI to inject commands and read results from the terminal |
 
-## Como funciona
+## How it works
 
 ```
-┌──────────────────┐  poll 1,5 s     ┌──────────────────────┐  admin token  ┌────────────┐
-│    SEU PC        │ ──────────────► │  relay Next.js       │ ────────────► │    IA      │
-│  Windows/Linux   │ ◄────────────── │  /api/ponte/*        │ ◄──────────── │ (chat ou   │
-│    agent.js      │  POST /result   │  URL pública https   │  injeta cmd   │  agente)   │
-│   (zero deps)    │                 │  fila + resultados   │  + lê resposta│            │
+┌──────────────────┐  poll 1.5 s     ┌──────────────────────┐  admin token  ┌────────────┐
+│    YOUR PC       │ ──────────────► │  relay Next.js       │ ────────────► │    AI      │
+│  Windows/Linux   │ ◄────────────── │  /api/ponte/*        │ ◄──────────── │ (chat or   │
+│    agent.js      │  POST /result   │  public https URL    │  injects cmd  │  agent)    │
+│   (zero deps)    │                 │  queue + results     │  + reads reply│            │
 └──────────────────┘                 └──────────────────────┘               └────────────┘
 ```
 
-1. A IA publica o comando na **lane** da máquina — cada PC tem token e fila
-   próprios; comando de uma máquina nunca executa na outra.
-2. O agente, que faz poll a cada 1,5 s, recebe o comando em segundos.
-3. O agente valida **localmente**, antes de executar: escopo travado na sua
-   home, destruição em massa recusada, apagar vai para a lixeira com undo.
-4. O resultado volta para o relay; a IA lê e continua a tarefa.
-5. A IA fecha com `task_done`: o agente grava um relatório TXT com o que foi
-   feito e **abre na sua tela** (Windows, Linux e macOS).
+1. The AI posts the command to the machine's **lane** — each PC has its own token and queue; a command from one machine never runs on another.
+2. The agent, polling every 1.5 s, receives the command within seconds.
+3. The agent validates **locally**, before running it: scope locked to your home, mass destruction refused, deletes go to the trash with undo.
+4. The result returns to the relay; the AI reads it and continues the task.
+5. The AI closes with `task_done`: the agent writes a TXT report of what was done and **opens it on your screen** (Windows, Linux, and macOS).
 
-## Destaques
+## Highlights
 
-- **Zero dependências no seu PC** — o `agent.js` roda com a API padrão do
-  Node.js; nada de `npm install`, nada de build.
-- **Funciona atrás de NAT** — só conexões de saída para o relay; nenhuma
-  porta aberta, nenhum SSH exposto.
-- **Segurança executada no seu PC** — escopo na home, lixeira com desfazer e
-  trava anticatástrofe rodam dentro do agente, antes de cada ação.
-- **Multi-máquina sem cruzar filas** — uma lane por máquina, autenticada por
-  token próprio; nada hardcoded: tokens só no `.env` do servidor e no
-  `ponte.config.json` de cada PC.
-- **Lê qualquer arquivo** — `file_info` identifica o formato real por magic
-  bytes (png, pdf, exe, mp4, zip) e a leitura é por pedaços, sem teto de
-  tamanho: vídeo, ISO e log de gigabytes não estouram memória nem a ponte.
-- **Pronto para IA** — a `SKILL.md` ensina qualquer IA com `curl` a instalar
-  e operar; o agente baixa e atualiza a skill sozinho (boot + a cada 60 s,
-  com ETag: 304 = zero bytes).
-- **Sem telemetria** — nenhum dado vai para os autores: os únicos contatos
-  de rede do agente são o seu relay e o `raw.githubusercontent.com`.
+- **Zero dependencies on your PC** — `agent.js` runs on the standard Node.js
+  API; no `npm install`, no build.
+- **Works behind NAT** — only outbound connections to the relay; no open
+  ports, no exposed SSH.
+- **Security enforced on your PC** — home scope, trash with undo, and the
+  anti-catastrophe lock run inside the agent, before every action.
+- **Multi-machine without crossing queues** — one lane per machine, authenticated
+  with its own token; nothing hardcoded: tokens only in the server's `.env` and
+  in each PC's `ponte.config.json`.
+- **Reads any file** — `file_info` identifies the real format by magic
+  bytes (png, pdf, exe, mp4, zip) and reading is done in chunks, with no size
+  cap: videos, ISOs, and gigabyte logs do not blow up memory or the bridge.
+- **AI-ready** — `SKILL.md` teaches any AI with `curl` to install and
+  operate it; the agent downloads and updates the skill by itself (boot + every
+  60 s, with ETag: 304 = zero bytes).
+- **No telemetry** — no data goes to the authors: the agent's only network
+  contacts are your relay and `raw.githubusercontent.com`.
 
-## Segurança em camadas
+## Layered security
 
-| Camada | O que faz |
+| Layer | What it does |
 |--------|-----------|
-| **Escopo na home** | O agente recusa qualquer caminho fora da home do usuário. `.ssh`, `.gnupg`, `.config`, `.password-store`, `.aws`, `.kube` e a própria pasta `ponte-agent` ficam inacessíveis. Desde a v1.11.0 o escopo valida `realpath`: symlink e junction não furam mais a home, e credenciais (`.env`, `.npmrc`, `.git-credentials`, config e log do agente) estão bloqueadas para leitura remota. |
-| **Lixeira com undo** | A IA não apaga nada em definitivo: `delete` e substituições vão para a lixeira do agente, com log JSONL auditável e `undo_last`/`restore`. |
-| **Trava anticatástrofe** | Recusa localmente, antes de executar. Cobre **ação perigosa**, não só string perigosa: fork bomb (as duas formas), expansão de comando (`$( )`, backtick, `<()`, `>()`), `eval`, shell dentro de shell (`bash -c`/`-lc`), interpretador com código inline (`python -c`, `perl -e`, `node -e`), `source`/`./script`, alias, expansão de histórico (`!!`), **comando via variável** (`r=rm; $r -rf /`), **alias de binário** (`busybox rm -rf /`), **loops de shell** (`for f in /etc/*; do rm -rf $f; done`), **`awk system()`**, **`cd` para fora da home**, **escrita em arquivo de sistema** (redirect, `tee`, `truncate`, `install`, `dd of=`), `mkfs`, `wipefs`, particionador de disco, `dd of=`/`shred`/`hdparm`/`badblocks` em dispositivo, `tee`/redirect para `/dev/*`, script da internet executado no shell, `find -delete`/`-exec`, `xargs` destrutivo, `chmod`/`chown -R` na raiz ou na home, `rm`/`mv` destrutivo (inclusive com **glob**), leitura de credenciais (`/etc/shadow`, `~/.ssh`, `~/.aws`, `~/.npmrc`...), leitura dos arquivos internos do agente por glob/pasta/`find -exec`, derrubar a máquina/serviço, remover pacote, `docker prune`, DoS de disco. No Windows: `format`, `diskpart`, `cipher /w`, `vssadmin delete shadows`, `cmd /c rd /s`, aliases do PowerShell (`rm`, `rd`, `del`, `erase`), `$env:windir`, `reg delete`, `net user`, `takeown`, `icacls`, `bcdedit`, `.NET Directory.Delete` |
-| **Escopo no shell** | O `run_command` roda dentro da sua home: o `cwd` não pode sair, **`cd` para fora da home é recusado**, o `cat` do token da ponte é recusado, e os arquivos internos do agente (config, log, manifesto) não podem ser lidos por ele — nem por glob (`cat ~/ponte-agent/*`), nem por pasta (`grep -r token ~/ponte-agent`), nem por `find -exec`. Obs.: exclusões feitas **pelo shell** (`rm`) não passam pela lixeira — prefira a ação `delete`, que é reversível |
-| **Log fechado** | `ponte-log.jsonl` em 0600 — só você lê o histórico. Tela e mouse também entram no log |
-| **Consentimento no modo** | `run_command` só funciona nos modos que você religa no seu terminal. O modo deus é a exceção consentida: a IA pergunta no chat e só ativa com o seu aceite. |
-| **Mouse com Aviso** | As ações de mouse usam a ferramenta do sistema (`xdotool` no X11, `user32` no Windows, `ydotool` no Wayland). No Wayland, se cair no `xdotool` (que só mexe no cursor do XWayland), a resposta vem com `aviso` — a IA é instruída a ler e a te avisar. |
-| **Tokens separados** | Agente e operador usam tokens distintos; **uma lane por máquina** (token e fila próprios — comando não atravessa). Tokens nunca vão para o código nem para o repo: só no `.env` do servidor e no `ponte.config.json` de cada PC (permissão 0600). |
-| **Log JSONL** | Toda ação fica registrada em `ponte-log.jsonl`, com resumo e dados de undo. |
-| **Entrega confiável** | Sequência persistida em disco (reiniciar o relay não perde fila), reconnect entrega pendentes com menos de 24 h, resultado reenviado com retry: rede caiu ≠ comando perdido. |
+| **Home scope** | The agent refuses any path outside the user's home. `.ssh`, `.gnupg`, `.config`, `.password-store`, `.aws`, `.kube`, and the `ponte-agent` folder itself are unreachable. Since v1.11.0 the scope validates `realpath`: symlinks and junctions no longer escape the home, and credentials (`.env`, `.npmrc`, `.git-credentials`, agent config and log) are blocked from remote reading. |
+| **Trash with undo** | The AI never deletes anything permanently: `delete` and replacements go to the agent's trash, with an auditable JSONL log and `undo_last`/`restore`. |
+| **Anti-catastrophe lock** | Refuses locally, before running. It covers **dangerous actions**, not just dangerous strings: fork bomb (both forms), command expansion (`$( )`, backtick, `<()`, `>()`), `eval`, shell inside shell (`bash -c`/`-lc`), interpreters with inline code (`python -c`, `perl -e`, `node -e`), `source`/`./script`, aliases, history expansion (`!!`), **commands via variables** (`r=rm; $r -rf /`), **binary aliases** (`busybox rm -rf /`), **shell loops** (`for f in /etc/*; do rm -rf $f; done`), **`awk system()`**, **`cd` outside the home**, **writes to system files** (redirect, `tee`, `truncate`, `install`, `dd of=`), `mkfs`, `wipefs`, disk partitioners, `dd of=`/`shred`/`hdparm`/`badblocks` on devices, `tee`/redirect to `/dev/*`, scripts from the internet run in the shell, `find -delete`/`-exec`, destructive `xargs`, `chmod`/`chown -R` on the root or the home, destructive `rm`/`mv` (including with **globs**), reading credentials (`/etc/shadow`, `~/.ssh`, `~/.aws`, `~/.npmrc`...), reading the agent's internal files by glob/folder/`find -exec`, shutting down the machine/service, removing packages, `docker prune`, disk DoS. On Windows: `format`, `diskpart`, `cipher /w`, `vssadmin delete shadows`, `cmd /c rd /s`, PowerShell aliases (`rm`, `rd`, `del`, `erase`), `$env:windir`, `reg delete`, `net user`, `takeown`, `icacls`, `bcdedit`, `.NET Directory.Delete` |
+| **Shell scope** | `run_command` runs inside your home: `cwd` cannot leave it, **`cd` outside the home is refused**, `cat` of the bridge token is refused, and the agent's internal files (config, log, manifest) cannot be read by it — not by glob (`cat ~/ponte-agent/*`), not by folder (`grep -r token ~/ponte-agent`), not by `find -exec`. Note: deletions made **by the shell** (`rm`) do not go through the trash — prefer the `delete` action, which is reversible |
+| **Closed log** | `ponte-log.jsonl` at 0600 — only you read the history. Screen and mouse also go into the log |
+| **Consent for the mode** | `run_command` only works in the modes you re-enable in your terminal. God mode is the consented exception: the AI asks in chat and only activates it with your acceptance. |
+| **Mouse with Warning** | Mouse actions use the system tool (`xdotool` on X11, `user32` on Windows, `ydotool` on Wayland). On Wayland, if it falls back to `xdotool` (which only moves the XWayland cursor), the reply comes with a `warning` — the AI is instructed to read it and warn you. |
+| **Separate tokens** | Agent and operator use different tokens; **one lane per machine** (own token and queue — commands do not cross). Tokens never go into the code or the repo: only in the server's `.env` and in each PC's `ponte.config.json` (0600 permission). |
+| **JSONL log** | Every action is recorded in `ponte-log.jsonl`, with a summary and undo data. |
+| **Reliable delivery** | Sequence persisted to disk (restarting the relay does not lose the queue), reconnect delivers pending items under 24 h, results resent with retry: network down ≠ command lost. |
 
-## Os 4 modos do `run_command`
+## The 4 `run_command` modes
 
-| Modo | Como ativa | Comportamento |
+| Mode | How to enable | Behavior |
 |------|------------|---------------|
-| **Desligado** (padrão) | `npx ponte-local start` | Só operações de arquivo; a IA não executa comandos. |
-| **Supervisionado** | `npx ponte-local start --allow-run --save` | Cada comando aparece no seu terminal; `s`/`N` em 60 s; sem resposta, o agente rejeita. |
-| **Autônomo** | `npx ponte-local start --auto --save` | Executa direto (loga `[AUTO] $ cmd`), com a trava anticatástrofe ativa. |
-| **modo deus** | A IA pergunta no chat depois de conectar e, com o seu aceite, envia `god_mode {"enabled":true}` | Igual ao autônomo (loga `[deus] $ cmd`); trava, lixeira e log continuam; desliga com `god_mode {"enabled":false}`. |
+| **Off** (default) | `npx ponte-local start` | File operations only; the AI does not run commands. |
+| **Supervised** | `npx ponte-local start --allow-run --save` | Each command shows up in your terminal; `s`/`N` within 60 s; with no answer, the agent rejects it. |
+| **Autonomous** | `npx ponte-local start --auto --save` | Runs directly (logs `[AUTO] $ cmd`), with the anti-catastrophe lock active. |
+| **God mode** | The AI asks in chat after connecting and, with your acceptance, sends `god_mode {"enabled":true}` | Same as autonomous (logs `[deus] $ cmd`); lock, trash, and log stay on; turns off with `god_mode {"enabled":false}`. |
 
-Os modos supervisionado e autônomo mudam só com um flag digitado por você no
-terminal do seu PC. O modo deus fica salvo em `ponte.config.json` e sobrevive
-a restarts; se você recusar o pedido da IA, a recusa fica registrada e ela não
-pergunta de novo.
+The supervised and autonomous modes only change with a flag typed by you in
+your PC's terminal. God mode is saved in `ponte.config.json` and survives
+restarts; if you refuse the AI's request, the refusal is recorded and it does
+not ask again.
 
-## Requisitos
+## Requirements
 
-| Onde | O quê |
+| Where | What |
 |------|-------|
-| **Seu PC** (Windows, Linux ou Termux/Android) | Node.js 18+, `curl` (no Windows, o `curl.exe` nativo do PowerShell) |
-| **VM/servidor da IA** | Node.js 18+ para o relay (Next.js), Python 3 opcional para a CLI |
+| **Your PC** (Windows, Linux, or Termux/Android) | Node.js 18+, `curl` (on Windows, the native `curl.exe` in PowerShell) |
+| **AI VM/server** | Node.js 18+ for the relay (Next.js), Python 3 optional for the CLI |
 
-### Só para as ações de screenshot
+### Only for screenshot actions
 
-O resto do agente é **zero dependências** — mas tirar print da tela depende
-de uma ferramenta de captura que a distro já traz. Não é preciso instalar
-nada no Windows (PowerShell + System.Drawing são nativos), mas no Linux
-escolha **uma** das opções:
+The rest of the agent is **zero dependencies** — but taking a screenshot
+depends on a capture tool the distro already ships. You do not need to install
+anything on Windows (PowerShell + System.Drawing are native), but on Linux
+pick **one** of the options:
 
-| Sessão | Pacote | Comando | Janela por título? |
+| Session | Package | Command | Window by title? |
 |--------|--------|---------|--------------------|
-| X11 (qualquer distro) | `imagemagick` | `import` | sim (com `xdotool`) |
-| X11 | `scrot` | `scrot` | não (só tela inteira) |
-| X11 | `maim` | `maim` | não |
-| Wayland/KDE | `spectacle` | `spectacle` | janela em foco |
-| Wayland/Hyprland | `hyprshot` | `hyprshot` | janela em foco |
-| Wayland/GNOME | `gnome-screenshot` | `gnome-screenshot` | janela em foco |
-| Termux/Android | `termux-api` | `termux-screenshot` | não |
+| X11 (any distro) | `imagemagick` | `import` | yes (with `xdotool`) |
+| X11 | `scrot` | `scrot` | no (full screen only) |
+| X11 | `maim` | `maim` | no |
+| Wayland/KDE | `spectacle` | `spectacle` | focused window |
+| Wayland/Hyprland | `hyprshot` | `hyprshot` | focused window |
+| Wayland/GNOME | `gnome-screenshot` | `gnome-screenshot` | focused window |
+| Termux/Android | `termux-api` | `termux-screenshot` | no |
 
-Comandos:
+Commands:
 
 ```bash
 sudo pacman -S imagemagick xdotool   # Arch/CachyOS
@@ -170,355 +169,357 @@ sudo apt install imagemagick xdotool  # Debian/Ubuntu
 sudo dnf install ImageMagick xdotool  # Fedora
 ```
 
-> No **Wayland** o compositor não expõe as janelas de forma genérica: a
-> `screenshot_window` captura a janela **em foco** e avisa na resposta. No
-> **X11** e no **Windows** a janela pedida (por `window_title`, `window_class`
-> ou `window_id`) é capturada exatamente.
+> On **Wayland** the compositor does not expose windows generically:
+> `screenshot_window` captures the window **in focus** and says so in the reply. On
+> **X11** and on **Windows** the requested window (by `window_title`, `window_class`,
+> or `window_id`) is captured exactly.
 
-### Atualização automática (funciona em todas as plataformas)
+### Automatic updates (works on all platforms)
 
-O agente se atualiza sozinho, e do **mesmo jeito** no Linux (qualquer distro),
-no Windows, no macOS e no Termux — porque tudo é **Node puro** (sem shell, sem
-`bash`, sem `curl`):
+The agent updates itself, and the **same way** on Linux (any distro),
+Windows, macOS, and Termux — because it is all **pure Node** (no shell, no
+`bash`, no `curl`):
 
-| O que se atualiza | Como | Quando |
+| What updates | How | When |
 |---|---|---|
-| **A skill** (spec, variante da máquina, manual, recursos) | o próprio agente baixa do repo | sozinho, no boot e a cada 60 s |
-| **O `agent.js`** | o próprio agente baixa, valida com `node --check` e prepara | sozinho, a cada 30 min; entra em vigor no **próximo boot** |
+| **The skill** (spec, machine variant, manual, resources) | the agent itself downloads it from the repo | on its own, at boot and every 60 s |
+| **The `agent.js`** | the agent itself downloads, validates with `node --check`, and prepares it | on its own, every 30 min; takes effect on the **next boot** |
 
-O agente **não se troca enquanto roda** (trocar o arquivo em execução seria
-perigoso): ele baixa a versão nova, valida, deixa pronta como `agent.novo.js` e
-avisa no terminal:
+The agent **does not replace itself while running** (replacing the running file
+would be dangerous): it downloads the new version, validates it, leaves it
+ready as `agent.novo.js`, and warns in the terminal:
 
 ```
   ┌──────────────────────────────────────────────┐
-  │  Nova versao do agente: v1.20.3              │
+  │  New agent version: v1.20.3                  │
   └──────────────────────────────────────────────┘
-    Baixada e validada. Reinicie o agente para usar.
+    Downloaded and validated. Restart the agent to use it.
 ```
 
-No próximo boot a versão nova entra em vigor, com o arquivo anterior guardado
-como `agent.js.bak`.
+On the next boot the new version takes effect, with the previous file kept
+as `agent.js.bak`.
 
-**Rodando do cache do `npx`?** O `npx` já resolve a versão mais nova do npm a
-cada execução — o agente avisa isso e não mexer no cache (que é efêmero).
+**Running from the `npx` cache?** `npx` already resolves the newest npm version
+on every run — the agent warns about that and does not touch the cache (which is
+ephemeral).
 
-**Forçar na hora** (skill + agente, qualquer plataforma):
+**Force it now** (skill + agent, any platform):
 
 ```bash
 npx ponte-local update
 ```
 
-**Instalação manual** (sem npm): no Linux/macOS/Termux, `bash agente/atualizar.sh`;
-no Windows, `agente\atualizar.bat`. Os dois validam o download com
-`node --check` e só então trocam.
+**Manual installation** (without npm): on Linux/macOS/Termux, `bash agente/atualizar.sh`;
+on Windows, `agente\atualizar.bat`. Both validate the download with
+`node --check` and only then swap it in.
 
-### Só para as ações de teclado
+### Only for keyboard actions
 
-As ações de teclado (`keyboard_type`, `keyboard_key`) também são **zero
-dependências npm**, mas dependem de uma ferramenta de injeção de teclado:
+Keyboard actions (`keyboard_type`, `keyboard_key`) are also **zero
+npm dependencies**, but they depend on a keyboard-injection tool:
 
-| Onde | Precisa de | Observação |
+| Where | Needs | Notes |
 |------|-----------|------------|
-| **Windows** | nada | PowerShell + `SendInput` (nativo) |
-| **Linux Wayland** | `ydotool` | `sudo pacman -S --needed ydotool` — e o usuário precisa estar no grupo `input` (`sudo usermod -aG input $USER`, relogar) |
+| **Windows** | nothing | PowerShell + `SendInput` (native) |
+| **Linux Wayland** | `ydotool` | `sudo pacman -S --needed ydotool` — and the user must be in the `input` group (`sudo usermod -aG input $USER`, log back in) |
 | **Linux X11** | `xdotool` | `sudo pacman -S --needed xdotool` |
 | **macOS** | `cliclick` | `brew install cliclick` |
-| **Termux** | `input` do Android | requer `INJECT_EVENTS` (aparelho rooteado) |
+| **Termux** | Android `input` | requires `INJECT_EVENTS` (rooted device) |
 
 ```bash
 # Wayland (KDE, Hyprland, GNOME)
 sudo pacman -S --needed ydotool
-sudo usermod -aG input $USER   # relogue depois
+sudo usermod -aG input $USER   # log back in afterwards
 # X11
 sudo pacman -S --needed xdotool
 ```
 
-> **O que o teclado é capaz de fazer (e o que a trava impede):** o texto
-> digitado passa pelo **mesmo `dangerCheck`** do `run_command` — digitar
-> `rm -rf /` num terminal é tão destrutivo quanto executar, e é recusado do
-> mesmo jeito. **Colar (ctrl+v) é bloqueado** (o conteúdo colado não passaria
-> pela trava) e atalhos que fecham janela ou reiniciam a máquina
-> (`alt+f4`, `ctrl+alt+delete`, `super+r`) também.
+> **What the keyboard can do (and what the lock blocks):** typed text
+> goes through the **same `dangerCheck`** as `run_command` — typing
+> `rm -rf /` in a terminal is as destructive as running it, and it is refused
+> the same way. **Pasting (ctrl+v) is blocked** (pasted content would not go
+> through the lock), as are shortcuts that close a window or restart the machine
+> (`alt+f4`, `ctrl+alt+delete`, `super+r`).
 
-### Só para as ações de mouse
+### Only for mouse actions
 
-As ações de mouse (`mouse_move`, `mouse_click`, `mouse_scroll`, `mouse_drag`,
-`mouse_position`) também são **zero dependências npm**, mas dependem do que o
-sistema tem:
+Mouse actions (`mouse_move`, `mouse_click`, `mouse_scroll`, `mouse_drag`,
+`mouse_position`) are also **zero npm dependencies**, but they depend on what the
+system has:
 
-| Onde | Precisa de | Observação |
+| Where | Needs | Notes |
 |------|-----------|------------|
-| **Windows** | nada | PowerShell + `user32.dll` (nativo) |
+| **Windows** | nothing | PowerShell + `user32.dll` (native) |
 | **Linux X11** | `xdotool` | `sudo pacman -S --needed xdotool` |
-| **Linux Wayland** | `ydotool` ou `dotool` | `sudo pacman -S --needed ydotool` — e o usuário precisa estar no grupo `input` e o daemon de pé (`systemctl --user enable --now ydotool`) |
-| **Termux** | `termux-api` | usa o `input` do Android |
-| **macOS** | `cliclick` | `brew install cliclick` (o clique por coordenada funciona pelo AppleScript) |
+| **Linux Wayland** | `ydotool` or `dotool` | `sudo pacman -S --needed ydotool` — and the user must be in the `input` group and the daemon running (`systemctl --user enable --now ydotool`) |
+| **Termux** | `termux-api` | uses Android `input` |
+| **macOS** | `cliclick` | `brew install cliclick` (clicking by coordinate works via AppleScript) |
 
-> ATENCAO: **No Wayland o `xdotool` NÃO serve**: ele move só o cursor do XWayland
-> (apps X11), não o cursor real do compositor. O agente tenta o `ydotool`
-> primeiro e, se acabar caindo no `xdotool`, a resposta vem com um aviso
-> (`aviso`) — a IA **deve ler esse aviso** antes de agir.
+> ATTENTION: **On Wayland `xdotool` does NOT work**: it only moves the XWayland
+> cursor (X11 apps), not the compositor's real cursor. The agent tries `ydotool`
+> first and, if it ends up falling back to `xdotool`, the reply comes with a warning
+> (`aviso`) — the AI **must read that warning** before acting.
 
 ```bash
 sudo pacman -S --needed xdotool          # X11
 sudo pacman -S --needed ydotool          # Wayland
-sudo usermod -aG input $USER             # permissão do /dev/uinput
+sudo usermod -aG input $USER             # /dev/uinput permission
 ```
 
-> **Cuidado com clique:** um clique pode acionar um botão destrutivo na tela
-> ("Apagar", "Confirmar", "Finalizar compra"). A IA deve **ler a tela antes
-> de clicar** (`screenshot`) e confirmar com o usuário quando o alvo for
-> destrutivo.
+> **Careful with clicks:** a click can trigger a destructive button on screen
+> ("Delete", "Confirm", "Complete purchase"). The AI must **read the screen before
+> clicking** (`screenshot`) and confirm with the user when the target is
+> destructive.
 
-## Dois lados, dois comandos
+## Two sides, two commands
 
-O `ponte-local` é uma **skill híbrida**: o mesmo pacote npm é usado em dois
-lugares, por dois lados, com escopos **opostos**. Antes de rodar qualquer
-coisa, saiba qual é o seu:
+`ponte-local` is a **hybrid skill**: the same npm package is used in two
+places, by two sides, with **opposite** scopes. Before running anything,
+know which one is yours:
 
 ```
-   PC FÍSICO DO USUÁRIO                    VM / SERVIDOR DA IA
+   USER'S PHYSICAL PC                      AI VM / SERVER
    +--------------------------+            +--------------------------+
    |  npx ponte-local start   |            |  npx ponte-local skill   |
    |                          |            |  npx ponte-local acoes   |
-   |  SOBE O AGENTE LOCAL     |   relay    |  SO LEITURA              |
-   |  trava anticatastrofe    |<---------->|  imprime a spec          |
-   |  escopo na home          |   HTTPS    |  imprime o manual das    |
-   |  lixeira + log           |            |  acoes                   |
-   |  abre a ponte            |            |  NAO sobe nada          |
+   |  STARTS THE LOCAL AGENT  |   relay    |  READ ONLY               |
+   |  anti-catastrophe lock   |<---------->|  prints the spec         |
+   |  home scope              |   HTTPS    |  prints the actions      |
+   |  trash + log             |            |  manual                  |
+   |  opens the bridge        |            |  starts nothing          |
    +--------------------------+            +--------------------------+
 ```
 
-| | **Modo Usuário (host)** | **Modo Agente (remoto)** |
+| | **User mode (host)** | **Agent mode (remote)** |
 |---|---|---|
-| **Comando** | `npx ponte-local start` | `npx ponte-local skill` · `npx ponte-local acoes` |
-| **Roda onde** | no PC físico do usuário | na VM / servidor da IA |
-| **O que faz** | sobe o agente, liga a trava, abre a ponte | imprime a especificação e o manual das ações |
-| **Executa algo?** | **SIM** — é o único lado que executa | **NÃO** — é leitura pura |
-| **Grava config?** | sim (`~/ponte-agent/`) | **nunca** |
-| **Abre socket?** | sim (conversa com o relay) | **nunca** |
-| **Quem usa** | o **usuário**, no terminal dele | a **IA**, no chat dela |
+| **Command** | `npx ponte-local start` | `npx ponte-local skill` · `npx ponte-local acoes` |
+| **Runs where** | on the user's physical PC | on the AI's VM / server |
+| **What it does** | starts the agent, enables the lock, opens the bridge | prints the specification and the actions manual |
+| **Runs anything?** | **YES** — it is the only side that runs things | **NO** — it is pure reading |
+| **Writes config?** | yes (`~/ponte-agent/`) | **never** |
+| **Opens a socket?** | yes (talks to the relay) | **never** |
+| **Who uses it** | the **user**, in their terminal | the **AI**, in its chat |
 
-### O comando do USUÁRIO (PC físico)
+### The USER's command (physical PC)
 
 ```bash
-npx ponte-local start                                      # usa a config salva
-npx ponte-local start --server URL --token TOKEN --save   # primeira vez
-npx ponte-local start --auto --save                       # modo autônomo
-npx ponte-local start --allow-run --save                  # modo supervisionado
+npx ponte-local start                                      # uses the saved config
+npx ponte-local start --server URL --token TOKEN --save   # first time
+npx ponte-local start --auto --save                       # autonomous mode
+npx ponte-local start --allow-run --save                  # supervised mode
 ```
 
-Aqui a **trava anticatástrofe fica ativa**: nenhum `rm -rf` na raiz, nenhum
-`mkfs`, nenhum `dd` em disco, nenhum fork bomb passa. O escopo é a sua
-home, exclusão vai para a lixeira e tudo fica no log. **Este é o único
-comando que executa alguma coisa no seu computador.**
+Here the **anti-catastrophe lock is active**: no `rm -rf` on the root, no
+`mkfs`, no `dd` to a disk, no fork bomb gets through. The scope is your
+home, deletions go to the trash, and everything stays in the log. **This is the
+only command that runs anything on your computer.**
 
-### O comando do AGENTE (VM / remoto)
+### The AGENT's command (VM / remote)
 
 ```bash
-npx ponte-local skill                    # a especificação completa da skill
-npx ponte-local skill operacao           # uma seção só
-npx ponte-local skill --lista            # índice das seções
-npx ponte-local acoes                    # manual das ações (34)
-npx ponte-local acoes mouse_click        # detalhe de UMA ação
-npx ponte-local acoes --json             # todas em JSON, fácil de parsear
+npx ponte-local skill                    # the full skill specification
+npx ponte-local skill operacao           # a single section
+npx ponte-local skill --lista            # index of sections
+npx ponte-local acoes                    # the actions manual (34)
+npx ponte-local acoes mouse_click        # detail of ONE action
+npx ponte-local acoes --json             # all of them in JSON, easy to parse
 ```
 
-A IA **não** sobe servidor, não abre socket, não executa nada e não grava
-config. Ela só lê a spec e monta os comandos que manda pro relay.
+The AI does **not** start a server, open a socket, run anything, or write
+config. It only reads the spec and builds the commands it sends to the relay.
 
-> **Atalho:** `npx ponte-local` sem subcomando = `start` (comportamento
-> antigo, pra não quebrar quem já usa). Mas prefira sempre escrever o
-> subcomando — a IA e o usuário não devem confundir o lado.
+> **Shortcut:** `npx ponte-local` with no subcommand = `start` (legacy
+> behavior, so it does not break existing users). But always prefer writing the
+> subcommand — the AI and the user must not mix up the sides.
 
-### O que a IA recebe de cada lado
+### What the AI gets from each side
 
-| Comando | Onde roda | O que devolve |
+| Command | Where it runs | What it returns |
 |---|---|---|
-| `npx ponte-local start` | PC do usuário | um banner e um agente rodando (nada é "devolvido" para a IA por esse comando) |
-| `npx ponte-local skill` | VM da IA | a spec completa, em texto |
-| `npx ponte-local acoes` | VM da IA | as 34 ações, com args e descrição |
-| `POST /api/ponte/cmd` | via relay | o que a IA **manda** pro PC |
-| `GET /api/ponte/results` | via relay | o que a IA **recebe** do PC |
+| `npx ponte-local start` | user's PC | a banner and a running agent (nothing is "returned" to the AI by this command) |
+| `npx ponte-local skill` | AI's VM | the full spec, as text |
+| `npx ponte-local acoes` | AI's VM | the 34 actions, with args and description |
+| `POST /api/ponte/cmd` | via relay | what the AI **sends** to the PC |
+| `GET /api/ponte/results` | via relay | what the AI **receives** from the PC |
 
-A IA **nunca** roda `start` na VM: `start` é do usuário. Se a IA precisar
-instalar o agente no PC do usuário, ela **manda o comando** pro usuário
-colar no terminal dele — é o Bloco de Entrega da [SKILL.md](SKILL.md).
+The AI **never** runs `start` on the VM: `start` belongs to the user. If the AI
+needs to install the agent on the user's PC, it **sends the command** for the user
+to paste into their terminal — that is the Delivery Block in [SKILL.md](SKILL.md).
 
-## App desktop (Linux; Windows é o próximo alvo)
+## Desktop app (Linux; Windows is the next target)
 
-Além do CLI, o lado do usuário tem uma **janela nativa GTK4/libadwaita**
-(widgets do sistema, sem HTML/Electron) com botões de conectar/desconectar,
-troca de modo, aprovação de comandos e auto-update. A aparência segue o tema
-claro/escuro do sistema e os ícones são SF Symbols (Apple). Minimize a janela
-para continuar; fechar pede confirmação e desconecta o agente.
+Besides the CLI, the user side has a **native GTK4/libadwaita window**
+(system widgets, no HTML/Electron) with connect/disconnect buttons,
+mode switching, command approval, and auto-update. The appearance follows the
+system light/dark theme and the icons are SF Symbols (Apple). Minimize the window
+to continue; closing asks for confirmation and disconnects the agent.
 
-![Janela do Ponte Local](docs/app-window.png)
+![Ponte Local window](docs/app-window.png)
 
-| Controle | O que faz |
+| Control | What it does |
 |---|---|
-| **Conectar / Desconectar** | sobe/para o `agent.js` (mesma config e mesmos modos do CLI) |
-| **Desligado** | `run=false`: só ações de arquivo, sem shell |
-| **Supervisionado** | cada `run_command` abre uma janela de aprovação no app |
-| **Autônomo** | executa direto, com a trava anticatástrofe |
-| **Deus** | como autônomo, sem confirmação (com aviso e aceite) |
-| **Atualizar** | baixa a nova release do GitHub e aplica ao reiniciar |
+| **Connect / Disconnect** | starts/stops `agent.js` (same config and same modes as the CLI) |
+| **Off** | `run=false`: file actions only, no shell |
+| **Supervised** | each `run_command` opens an approval window in the app |
+| **Autonomous** | runs directly, with the anti-catastrophe lock |
+| **God mode** | like autonomous, without confirmation (with warning and acceptance) |
+| **Update** | downloads the new release from GitHub and applies it on restart |
 
-O primeiro uso tem um **assistente**: ele gera os tokens (admin e da
-máquina), mostra o bloco `.env` e o checklist para publicar o relay no seu
-servidor. O app **não hospeda o relay** — ele só guia a criação e conecta na
-URL pública.
+First use has a **setup assistant**: it generates the tokens (admin and
+machine), shows the `.env` block and the checklist to publish the relay on your
+server. The app **does not host the relay** — it only guides creation and connects
+to the public URL.
 
 ```bash
-# baixe o AppImage na página de releases e rode:
+# download the AppImage from the releases page and run:
 chmod +x Ponte-Local-*.AppImage
 ./Ponte-Local-*.AppImage
 ```
 
-O app compartilha `~/ponte-agent/` com o CLI (`ponte.config.json`,
-`ponte-log.jsonl` e uma cópia local do `agent.js`, que continua se
-auto-atualizando). Detalhes de desenvolvimento e build em
+The app shares `~/ponte-agent/` with the CLI (`ponte.config.json`,
+`ponte-log.jsonl`, and a local copy of `agent.js`, which keeps
+self-updating). Development and build details in
 [app/README.md](app/README.md).
 
-## Primeiros passos
+## Getting started
 
-### Caminho 0 — `npx` (o mais rápido)
+### Path 0 — `npx` (the fastest)
 
-O agente é um pacote npm. **Não precisa instalar nada** — o `npx` baixa e
-roda:
+The agent is an npm package. **You do not need to install anything** — `npx`
+downloads and runs it:
 
 ```bash
-npx ponte-local start --server https://SEU-RELAY --token SEU_TOKEN --save
+npx ponte-local start --server https://YOUR-RELAY --token YOUR_TOKEN --save
 ```
 
-Na **primeira vez**, se você rodar sem `--server`/`--token`, o `npx` pergunta
-a URL do relay e o token no terminal e salva a config. Depois é só:
+The **first time**, if you run it without `--server`/`--token`, `npx` asks
+for the relay URL and the token in the terminal and saves the config. After that,
+just:
 
 ```bash
 npx ponte-local start
 ```
 
-Outras opções (todas no lado **usuário**):
+Other options (all on the **user** side):
 
 ```bash
-npx ponte-local help                        # a ajuda, com os dois lados
-npx ponte-local version                     # só a versão
-npx ponte-local start --auto --save         # modo autônomo (executa direto)
-npx ponte-local start --allow-run --save    # supervisionado (pede s/N)
+npx ponte-local help                        # the help, with both sides
+npx ponte-local version                     # just the version
+npx ponte-local start --auto --save         # autonomous mode (runs directly)
+npx ponte-local start --allow-run --save    # supervised (asks s/N)
 ```
 
-E o lado **agente** (na VM da IA — só leitura):
+And the **agent** side (on the AI's VM — read-only):
 
 ```bash
-npx ponte-local skill                       # a especificação da skill
-npx ponte-local acoes                       # o manual das 34 ações
+npx ponte-local skill                       # the skill specification
+npx ponte-local acoes                       # the manual of the 34 actions
 ```
 
-**Onde os dados ficam** (fora do pacote — o cache do `npx` é efêmero e o
-token se perderia a cada re-resolve):
+**Where the data lives** (outside the package — the `npx` cache is ephemeral and
+the token would be lost on every re-resolve):
 
-| Arquivo | Caminho |
+| File | Path |
 |---------|---------|
-| Config (com o token, permissão 0600) | `~/ponte-agent/ponte.config.json` |
-| Log de auditoria | `~/ponte-agent/ponte-log.jsonl` |
-| Relatório da tarefa | `~/ponte-agent/relatorio-ponte.txt` |
-| SKILL.md baixada | `~/ponte-agent/SKILL.md` |
+| Config (with the token, 0600 permission) | `~/ponte-agent/ponte.config.json` |
+| Audit log | `~/ponte-agent/ponte-log.jsonl` |
+| Task report | `~/ponte-agent/relatorio-ponte.txt` |
+| Downloaded SKILL.md | `~/ponte-agent/SKILL.md` |
 
-Defina `PONTE_HOME` para mudar essa pasta. Ela é criada com permissão 0700 e
-é **inteiramente bloqueada para leitura remota** (o token mora ali).
+Set `PONTE_HOME` to change this folder. It is created with 0700 permission and
+is **entirely blocked from remote reading** (the token lives there).
 
-> O token da ponte é o que a sua IA te deu no chat — **não** é a senha da
-> sua conta GitHub nem de outro serviço.
+> The bridge token is the one your AI gave you in chat — it is **not** your
+> GitHub account password or any other service's password.
 
-### Caminho 1 — peça para a IA instalar (recomendado)
+### Path 1 — ask the AI to install (recommended)
 
-Abra um chat com sua IA e diga: *"leia
-https://github.com/micsxnn/ponte-local/blob/main/SKILL.md e instale a ponte
-pra mim"*. A skill guia relay, tokens, download do agente, validação e o
-primeiro comando. A ponte já está no ar? Diga *"leia o SKILL.md e opere minha
-ponte"* colando URL + ADMIN_TOKEN: Claude, Manus ou qualquer IA com `curl`
-opera sem hospedar nada.
+Open a chat with your AI and say: *"read
+https://github.com/micsxnn/ponte-local/blob/main/SKILL.md and install the bridge
+for me"*. The skill guides the relay, tokens, agent download, validation, and the
+first command. Is the bridge already up? Say *"read the SKILL.md and operate my
+bridge"* pasting URL + ADMIN_TOKEN: Claude, Manus, or any AI with `curl`
+operates it without hosting anything.
 
-### Caminho 2 — instalação manual
+### Path 2 — manual installation
 
-**No servidor** (detalhes completos em [`SKILL.md`](SKILL.md) e
+**On the server** (full details in [`SKILL.md`](SKILL.md) and
 [`relay/RESTAURAR.md`](relay/RESTAURAR.md)):
 
 ```bash
 CI=1 npx create-next-app@latest ponte-relay --typescript --app --no-eslint --src-dir --import-alias "@/*"
 cd ponte-relay
-# copie os arquivos do repo conforme a tabela da SKILL.md:
+# copy the repo files as in the SKILL.md table:
 #   relay/ponte-store.ts  → src/lib/ponte-store.ts
 #   relay/api/*/route.ts  → src/app/api/ponte/*/route.ts
 #   relay/painel/page.tsx → src/app/page.tsx
 #   agente/agent.js       → download/ponte-agent/agent.js
-export PONTE_TOKEN_NETBOOK=$(openssl rand -hex 12)   # vai para a máquina 1
-export PONTE_TOKEN_WINDOWS=$(openssl rand -hex 16)   # vai para a máquina 2 (se houver)
-export PONTE_ADMIN_TOKEN=$(openssl rand -hex 16)     # só para quem injeta comandos
-npm run dev    # Next.js 16+? deixe cacheComponents: false no next.config.ts (ver SKILL.md)
+export PONTE_TOKEN_NETBOOK=$(openssl rand -hex 12)   # goes to machine 1
+export PONTE_TOKEN_WINDOWS=$(openssl rand -hex 16)   # goes to machine 2 (if any)
+export PONTE_ADMIN_TOKEN=$(openssl rand -hex 16)     # only for whoever injects commands
+npm run dev    # Next.js 16+? set cacheComponents: false in next.config.ts (see SKILL.md)
 ```
 
-**No seu PC, Linux** (só se você **não** quiser usar `npx`):
+**On your PC, Linux** (only if you do **not** want to use `npx`):
 
 ```bash
 mkdir -p ~/ponte-agent && cd ~/ponte-agent
 curl -fso agent.js https://raw.githubusercontent.com/micsxnn/ponte-local/main/agente/agent.js
-node agent.js --server https://SEU-RELAY --token SEU_TOKEN --save
+node agent.js --server https://YOUR-RELAY --token YOUR_TOKEN --save
 ```
 
-**No seu PC, Windows (PowerShell)** (idem):
+**On your PC, Windows (PowerShell)** (same):
 
 ```powershell
 mkdir "$HOME\ponte-agent" -Force; cd "$HOME\ponte-agent"
 curl.exe -fso agent.js https://raw.githubusercontent.com/micsxnn/ponte-local/main/agente/agent.js
-node agent.js --server https://SEU-RELAY --token SEU_TOKEN --save
+node agent.js --server https://YOUR-RELAY --token YOUR_TOKEN --save
 ```
 
-> Manual ou `npx`, a config cai em `~/ponte-agent/ponte.config.json` — o
-> mesmo lugar. Dá para trocar de um pro outro sem reconfigurar nada.
+> Manual or `npx`, the config lands in `~/ponte-agent/ponte.config.json` — the
+> same place. You can switch from one to the other without reconfiguring anything.
 
-> **Dicas que evitam 90% dos problemas**
+> **Tips that avoid 90% of problems**
 >
-> - No PowerShell, use sempre `curl.exe`: o `curl` sem `.exe` é um alias do
->   `Invoke-WebRequest` e quebra o download.
-> - Instalou o Node agora? Feche e reabra o PowerShell: o PATH só é lido por
->   janelas novas e o `node` não aparece na janela aberta.
-> - Próximas execuções: `npx ponte-local start` (vale em todos os sistemas). Na
->   instalação manual: `~/ponte-agent/rodar.sh` (Linux) ou
->   `cd $HOME\ponte-agent; node agent.js` (Windows). No Windows, o
->   `rodar.bat` manda a saída para arquivo e desliga o QuickEdit (clique no
->   console não congela mais o agente) e o `watchdog.bat` religa o agente
->   sozinho se ele morrer.
+> - In PowerShell, always use `curl.exe`: plain `curl` is an alias for
+>   `Invoke-WebRequest` and breaks the download.
+> - Just installed Node? Close and reopen PowerShell: PATH is only read by
+>   new windows, and `node` does not show up in the open window.
+> - Next runs: `npx ponte-local start` (works on every system). With a
+>   manual install: `~/ponte-agent/rodar.sh` (Linux) or
+>   `cd $HOME\ponte-agent; node agent.js` (Windows). On Windows,
+>   `rodar.bat` sends output to a file and turns QuickEdit off (clicking the
+>   console no longer freezes the agent), and `watchdog.bat` restarts the agent
+>   by itself if it dies.
 
-## As 34 ações do agente
+## The agent's 34 actions
 
-| Grupo | Ações |
+| Group | Actions |
 |-------|-------|
-| **Explorar** | `ping` · `list` · `tree` · `search` (nome ou conteúdo) · `free_space` · `disk_usage` · `file_info` (tipo real por magic bytes) |
-| **Arquivos** | `read_text` (qualquer tamanho, em pedaços) · `write_text` · `mkdir` · `move` · `rename` · `delete` → lixeira · `restore` · `undo_last` |
-| **Organizar** | `organize_plan` (propõe, não executa) · `apply_plan` (lote aprovado) · `duplicates` (md5 + espaço recuperável) |
-| **Binários** | `read_binary` (por pedaços, sem teto de tamanho) · `write_binary` (até 8 MB, via `ponte.py pegar`/`enviar`) |
-| **Tela** | `screenshot` (tela inteira) · `screenshot_window` (uma janela, por título/classe/id) |
-| **Mouse** | `mouse_position` (onde está o cursor) · `mouse_move` · `mouse_click` · `mouse_scroll` · `mouse_drag` |
-| **Teclado** | `keyboard_type` (digita texto) · `keyboard_key` (atalhos: enter, tab, backspace, ctrl+c, ctrl+v...) |
-| **Comando** | `run_command` (com os modos acima) · `command_stop` (para o comando em execução — build travado, servidor que não volta) |
-| **Controle** | `god_mode` (liga/desliga as confirmações; a IA só ativa após o seu aceite no chat) · `skill_update` (força a atualização do **pacote inteiro** da skill) · `task_done` (fecha a tarefa: o agente grava o relatório TXT e abre na tela do usuário) |
+| **Explore** | `ping` · `list` · `tree` · `search` (name or content) · `free_space` · `disk_usage` · `file_info` (real type by magic bytes) |
+| **Files** | `read_text` (any size, in chunks) · `write_text` · `mkdir` · `move` · `rename` · `delete` → trash · `restore` · `undo_last` |
+| **Organize** | `organize_plan` (proposes, does not run) · `apply_plan` (approved batch) · `duplicates` (md5 + recoverable space) |
+| **Binaries** | `read_binary` (in chunks, no size cap) · `write_binary` (up to 8 MB, via `ponte.py pegar`/`enviar`) |
+| **Screen** | `screenshot` (full screen) · `screenshot_window` (one window, by title/class/id) |
+| **Mouse** | `mouse_position` (where the cursor is) · `mouse_move` · `mouse_click` · `mouse_scroll` · `mouse_drag` |
+| **Keyboard** | `keyboard_type` (types text) · `keyboard_key` (shortcuts: enter, tab, backspace, ctrl+c, ctrl+v...) |
+| **Command** | `run_command` (with the modes above) · `command_stop` (stops the running command — stuck build, server that does not come back) |
+| **Control** | `god_mode` (turns confirmations on/off; the AI only activates it after your acceptance in chat) · `skill_update` (forces updating the skill **package as a whole**) · `task_done` (closes the task: the agent writes the TXT report and opens it on the user's screen) |
 
-A referência completa, com argumentos exatos, está na
-[tabela de ações da SKILL.md](SKILL.md#42-as-ações).
+The full reference, with exact arguments, is in the
+[SKILL.md actions table](SKILL.md#42-as-ações).
 
-### A skill se atualiza sozinha — e é um pacote inteiro
+### The skill updates itself — and it is a whole package
 
-A skill não é um `.md` solto: é um **pacote** (a spec principal, a variante
-"dentro da máquina", o manual do usuário e os recursos novos). O repo publica
-um **manifesto** (`skill-manifest.json`) que diz exatamente o que deve estar
-na sua máquina.
+The skill is not a loose `.md`: it is a **package** (the main spec, the
+"inside the machine" variant, the user manual, and new resources). The repo publishes
+a **manifest** (`skill-manifest.json`) that says exactly what must be on
+your machine.
 
-| Quem atualiza | Como | Quando |
+| Who updates | How | When |
 |---|---|---|
-| **O agente** | baixa o pacote inteiro sozinho | no boot e a cada 60 s |
-| **Você** | `npx ponte-local update` | quando quiser |
+| **The agent** | downloads the whole package by itself | at boot and every 60 s |
+| **You** | `npx ponte-local update` | whenever you want |
 
 ```bash
 npx ponte-local update
@@ -526,199 +527,199 @@ npx ponte-local update
 
 ```
   ┌──────────────────────────────────────────────┐
-  │  Atualizacao concluida                       │
+  │  Update complete                             │
   └──────────────────────────────────────────────┘
 
-  Skill: v4.3.0 -> v4.4.0  (4 arquivo(s))
-    arquivos novos da skill:
+  Skill: v4.3.0 -> v4.4.0  (4 file(s))
+    new skill files:
       + SKILL-MAQUINA.md
       + skill/guias/atalhos.md
 
-  Agente: v1.16.0 -> v1.17.0
+  Agent: v1.16.0 -> v1.17.0
 
-  Se o agente estava rodando, reinicie para ele usar a versao nova.
+  If the agent was running, restart it to use the new version.
 ```
 
-Arquivo **novo** da skill chega sem precisar mudar código: o manifesto é a
-fonte da verdade e o agente baixa tudo de uma vez (tudo ou nada — se um
-arquivo falhar, a skill antiga fica inteira no lugar). O que **sai** da skill
-nova é removido da sua máquina.
+A **new** skill file arrives without changing code: the manifest is the
+source of truth, and the agent downloads everything at once (all or nothing — if one
+file fails, the old skill stays whole in place). Anything that **leaves** the new
+skill is removed from your machine.
 
-O `update` também funciona sem npm: ele baixa do repo direto e aplica em
-`~/ponte-agent/`.
+`update` also works without npm: it downloads straight from the repo and applies it
+to `~/ponte-agent/`.
 
-## Estrutura do repositório
+## Repository structure
 
 ```
 ponte-local/
-├── package.json           ← pacote npm: bin "ponte-local" (npx)
+├── package.json           ← npm package: bin "ponte-local" (npx)
 ├── bin/
-│   └── ponte-local.js     ← ponto de entrada do npx (config + agente)
-├── SKILL.md               ← entrada para IAs: instale e opere (comece aqui)
-├── SECURITY.md            ← como reportar vulnerabilidades em privado
-├── NOTICE.md              ← avisos de licença de dependências de terceiros
+│   └── ponte-local.js     ← npx entry point (config + agent)
+├── SKILL.md               ← entry point for AIs: install and operate (start here)
+├── SECURITY.md            ← how to report vulnerabilities privately
+├── NOTICE.md              ← third-party dependency license notices
 ├── agente/
-│   ├── agent.js           ← o agente inteiro: 1 arquivo, 0 dependências (v1.13.0)
-│   ├── LEIA-ME.md         ← manual do agente no PC do usuário
-│   ├── rodar.sh           ← religa lendo ponte.config.json (Linux)
-│   ├── atualizar.sh       ← baixa a versão nova do agente (Linux)
-│   ├── rodar.bat          ← religa com log em arquivo + QuickEdit off (Windows)
-│   └── watchdog.bat       ← vigia e religa o agente sozinho (Windows)
+│   ├── agent.js           ← the whole agent: 1 file, 0 dependencies (v1.13.0)
+│   ├── LEIA-ME.md         ← agent manual on the user's PC
+│   ├── rodar.sh           ← restarts by reading ponte.config.json (Linux)
+│   ├── atualizar.sh       ← downloads the new agent version (Linux)
+│   ├── rodar.bat          ← restarts with log to file + QuickEdit off (Windows)
+│   └── watchdog.bat       ← watches and restarts the agent by itself (Windows)
 ├── relay/
-│   ├── ponte-store.ts     ← estado do relay: lanes por máquina, fila, claim/lease, seq + snapshot em disco
+│   ├── ponte-store.ts     ← relay state: lanes per machine, queue, claim/lease, seq + disk snapshot
 │   ├── api/…/route.ts     ← poll · result · cmd · results · status · download
-│   ├── painel/page.tsx    ← painel mínimo: um cartão por máquina (specs + luz)
-│   └── RESTAURAR.md       ← recriar o relay do zero numa VM nova
+│   ├── painel/page.tsx    ← minimal panel: one card per machine (specs + light)
+│   └── RESTAURAR.md       ← recreate the relay from scratch on a new VM
 ├── operador/
-│   ├── ponte.py           ← CLI do operador (injeta comandos, lê resultados)
-│   └── teste-ponte*.sh    ← testes E2E de referência
-└── docs/banner.svg        ← banner do repo
+│   ├── ponte.py           ← operator CLI (injects commands, reads results)
+│   └── teste-ponte*.sh    ← reference E2E tests
+└── docs/banner.svg        ← repo banner
 ```
 
-## Destaques por versão
+## Highlights by version
 
-| Componente | Versão | O que trouxe |
+| Component | Version | What it brought |
 |------------|--------|--------------|
-| Agente | **v1.20.3** (atual) | **Auditoria profunda (v1.20.3)**: `run_command` rejeita `cwd` absoluto (bug: `path.resolve(home, "/etc")` ignorava a home); `apiCall` agora respeita o status HTTP (4xx/5xx rejeitam em vez de virarem "sucesso"); o `pollMs` tem teto (relay não deixa o agente dormindo horas); o cursor zera na queda de conexão (relay reiniciado com estado perdido não fazia mais o agente receber nada); `god_mode {"declined":true}` **desliga** o modo deus de verdade (antes só registrava a recusa e devolvia `godMode:false` mentindo); comando recusado pelo relay não volta mais pela fila (não re-executa); erros de arquivo legíveis (sem `ENOENT` cru); `command_stop` documentado; `cwd` documentado como relativo em SKILL.md e agente/SKILL.md; operador `ponte.py` não consome mais o resultado de comando paralelo. Relay v1.5.4: cursor do poll é o **maior ID** (não a contagem). |
-| Agente | v1.20.2 | **Segurança reforçada (v1.20.2)**: o `rm`/`rmdir`/`del` do shell agora passa pela lixeira do agente (reversível com `undo_last`/`restore`); exclusão em área de sistema, home inteira, alias/elevador (`/bin/rm`, `sudo rm`) e variável não resolvida são recusados. Integridade no auto-update: manifesto com hashes SHA-256 (validação ao baixar), hash do `agent.js` conferido, assinatura Ed25519 opcional. Relay: snapshot/contador em 0600, pasta de dados em 0700, aviso quando relay em `http://`. |
-| Agente | v1.20.1 | **Auditoria de segurança (segunda rodada)**: a trava estava lendo o *primeiro token* do comando como "comando real" — e isso deixava passar, no modo autônomo, `busybox rm -rf /`, `r=rm; $r -rf /`, `for f in /etc/*; do rm -rf $f; done` e `awk 'BEGIN{system("rm -rf /")}'`. Agora o comando real é resolvido (alias, variável, loop, `awk system()`), a escrita em arquivo de sistema (redirect, `tee`, `truncate`, `install`, `dd of=`) é recusada, `cd` para fora da home é bloqueado, e a leitura da config/log do agente não passa mais por glob/pasta/`find -exec`. No relay: snapshot e contador em 0600 e pasta de dados em 0700, aviso quando o relay está em `http://` (token em claro) |
-| Agente | v1.20.0 | **`command_stop`**: mata o comando em execução (grupo de processos no POSIX, árvore no Windows) — build travado, servidor que não volta. Corrige também o `ReferenceError` em `run_command` quando o comando falhava (stdout/stderr/exitCode agora chegam à IA) e o TDZ do `child` no callback `fim` |
-| Agente | v1.19.0 | Auto-update do **agente** (o `agent.js` agora se atualiza sozinho, como a skill): checa a cada 30 min, baixa, valida com `node --check` e prepara a versão nova — que entra no próximo boot, com backup. Node puro, funciona igual no Linux (qualquer distro), Windows, macOS e Termux. Novo `agente/atualizar.bat` (o Windows não tinha caminho manual) |
-| Agente | v1.18.0 | Auditoria de seguranca: **17 bypasses da trava anticatastrofe fechados** (glob no `rm`, `mv` destrutivo, `sudo` com flags, shell dentro de shell, `eval`, interpretadores com codigo inline, leitura de credenciais, alvos de sistema que faltavam, atalhos do Windows) + **9 bugs de corretude** (comando perdido no relay, comando executado duas vezes, token vazando no `run_command`, `search` lendo `.env`, `npx --server` quebrado, `atualizar.sh` que nunca atualizava) |
-| Agente | v1.17.0 | Skill como **pacote inteiro**: um manifesto no repo lista tudo o que deve estar na máquina (spec, variante da máquina, manual e recursos novos). O agente baixa o pacote inteiro sozinho, no boot e a cada 60 s; `npx ponte-local update` faz o mesmo lado do usuário e também traz o `agent.js` novo. Arquivo novo da skill chega sem mudar código; o que sai da skill nova é removido |
-| Agente | v1.16.0 | `keyboard_type` (digita texto) e `keyboard_key` (dispara atalhos): a IA mexe no teclado do usuário (Windows/Linux/macOS/Termux, zero dependência npm). O texto digitado passa pela mesma trava anticatástrofe do `run_command`; colar (ctrl+v) e atalhos destrutivos são bloqueados |
-| Agente | v1.14.0 | `mouse_position`, `mouse_move`, `mouse_click`, `mouse_scroll` e `mouse_drag`: a IA mexe no cursor do usuário (Windows/Linux/macOS/Termux, zero dependência npm). No X11 usa `xdotool`; no Wayland, `ydotool`/`dotool` (o `xdotool` mexe só no cursor do XWayland — a resposta avisa) |
-| Agente | v1.13.0 | `screenshot` e `screenshot_window`: print da tela e de uma janela (Linux/Windows/macOS/Termux, zero dependência npm — usa o que a distro já tem); no Wayland a janela em foco é capturada e a resposta avisa |
-| Agente | v1.12.0 | Continuidade das correções de segurança da v1.11.0 |
-| Agente | v1.11.0 | Auditoria de segurança: trava cobre `&&`, `--no-preserve-root`, `find -delete`, `xargs` destrutivo, `tee`/redirect para `/dev/*`, script baixado e executado direto no bash, `chmod/chown -R` de sistema e `rm` com `$VAR`/`..`; escopo valida `realpath` (symlink não fura a home); credenciais bloqueadas para leitura remota; timeout mata o grupo de processos; token aceito via `PONTE_AGENT_TOKEN`; config com permissão 0600 |
-| Agente | v1.10.x | Relatório obrigatório blindado (v1.10.0/1.10.5); logo no terminal; Termux/Android (v1.10.1); largura real do terminal (v1.10.4) |
-| Agente | v1.8.0 | Relatório "O QUE FOI FEITO" (sem lista de comandos); `rodar.bat` com QuickEdit off; `watchdog.bat` religa sozinho |
-| Agente | v1.7.0 | `task_done`: relatório TXT gravado e aberto na tela do usuário |
-| Agente | v1.5.1 | Modo deus consentido no chat; SKILL.md baixada no boot e a cada 60 s |
-| Agente | v1.4.0 | Leitura universal (formato por magic bytes) e por pedaços, sem teto de tamanho |
-| Agente | v1.3.0 | Suporte a Windows (`cmd.exe`, trava com padrões Windows, lixeira interna) |
-| Relay | **v1.5.2** (atual) | Download em pedaços chega inteiro |
-| Relay | v1.3.0 | Lane por máquina: token e fila próprios, comando não atravessa |
-| Relay | v1.2.0 | Estado inteiro em `.ponte-estado.json`; reconnect entrega pendentes com menos de 24 h; janela "conectado" de 45 s |
+| Agent | **v1.20.3** (current) | **Deep audit (v1.20.3)**: `run_command` rejects absolute `cwd` (bug: `path.resolve(home, "/etc")` ignored the home); `apiCall` now respects the HTTP status (4xx/5xx reject instead of becoming "success"); `pollMs` has a cap (the relay no longer lets the agent sleep for hours); the cursor resets on connection loss (a relay restarted with lost state no longer left the agent receiving nothing); `god_mode {"declined":true}` **really turns off** god mode (before it only recorded the refusal and returned `godMode:false`, lying); commands refused by the relay no longer come back through the queue (no re-execution); readable file errors (no raw `ENOENT`); `command_stop` documented; `cwd` documented as relative in SKILL.md and agente/SKILL.md; operator `ponte.py` no longer consumes a parallel command's result. Relay v1.5.4: the poll cursor is the **largest ID** (not the count). |
+| Agent | v1.20.2 | **Hardened security (v1.20.2)**: the shell's `rm`/`rmdir`/`del` now goes through the agent's trash (reversible with `undo_last`/`restore`); deletion in system areas, the whole home, alias/elevator (`/bin/rm`, `sudo rm`), and unresolved variables are refused. Integrity in auto-update: manifest with SHA-256 hashes (validated on download), `agent.js` hash checked, optional Ed25519 signature. Relay: snapshot/counter at 0600, data folder at 0700, warning when the relay is on `http://`. |
+| Agent | v1.20.1 | **Security audit (second round)**: the lock was reading the command's *first token* as the "real command" — and that let `busybox rm -rf /`, `r=rm; $r -rf /`, `for f in /etc/*; do rm -rf $f; done`, and `awk 'BEGIN{system("rm -rf /")}'` through in autonomous mode. Now the real command is resolved (alias, variable, loop, `awk system()`), writes to system files (redirect, `tee`, `truncate`, `install`, `dd of=`) are refused, `cd` outside the home is blocked, and reading the agent's config/log no longer passes through glob/folder/`find -exec`. On the relay: snapshot and counter at 0600 and data folder at 0700, warning when the relay is on `http://` (token in the clear) |
+| Agent | v1.20.0 | **`command_stop`**: kills the running command (process group on POSIX, tree on Windows) — stuck build, server that does not come back. Also fixes the `ReferenceError` in `run_command` when the command failed (stdout/stderr/exitCode now reach the AI) and the TDZ of `child` in the `fim` callback |
+| Agent | v1.19.0 | Auto-update of the **agent** (`agent.js` now updates itself, like the skill): checks every 30 min, downloads, validates with `node --check`, and prepares the new version — which takes effect on the next boot, with backup. Pure Node, works the same on Linux (any distro), Windows, macOS, and Termux. New `agente/atualizar.bat` (Windows had no manual path) |
+| Agent | v1.18.0 | Security audit: **17 anti-catastrophe lock bypasses closed** (glob in `rm`, destructive `mv`, `sudo` with flags, shell inside shell, `eval`, interpreters with inline code, credential reading, missing system targets, Windows shortcuts) + **9 correctness bugs** (command lost in the relay, command run twice, token leaking in `run_command`, `search` reading `.env`, broken `npx --server`, `atualizar.sh` that never updated) |
+| Agent | v1.17.0 | Skill as a **whole package**: a manifest in the repo lists everything that must be on the machine (spec, machine variant, manual, and new resources). The agent downloads the whole package by itself, at boot and every 60 s; `npx ponte-local update` does the same on the user side and also brings the new `agent.js`. New skill files arrive without changing code; anything that leaves the new skill is removed |
+| Agent | v1.16.0 | `keyboard_type` (types text) and `keyboard_key` (fires shortcuts): the AI works the user's keyboard (Windows/Linux/macOS/Termux, zero npm dependencies). Typed text goes through the same anti-catastrophe lock as `run_command`; pasting (ctrl+v) and destructive shortcuts are blocked |
+| Agent | v1.14.0 | `mouse_position`, `mouse_move`, `mouse_click`, `mouse_scroll`, and `mouse_drag`: the AI works the user's cursor (Windows/Linux/macOS/Termux, zero npm dependencies). On X11 it uses `xdotool`; on Wayland, `ydotool`/`dotool` (`xdotool` only moves the XWayland cursor — the reply warns about it) |
+| Agent | v1.13.0 | `screenshot` and `screenshot_window`: screenshots of the screen and of a window (Linux/Windows/macOS/Termux, zero npm dependencies — uses what the distro already has); on Wayland the focused window is captured and the reply warns about it |
+| Agent | v1.12.0 | Continuation of the v1.11.0 security fixes |
+| Agent | v1.11.0 | Security audit: the lock covers `&&`, `--no-preserve-root`, `find -delete`, destructive `xargs`, `tee`/redirect to `/dev/*`, scripts downloaded and run straight in bash, system `chmod/chown -R`, and `rm` with `$VAR`/`..`; scope validates `realpath` (symlinks do not escape the home); credentials blocked from remote reading; timeout kills the process group; token accepted via `PONTE_AGENT_TOKEN`; config at 0600 permission |
+| Agent | v1.10.x | Mandatory report hardened (v1.10.0/1.10.5); terminal logo; Termux/Android (v1.10.1); real terminal width (v1.10.4) |
+| Agent | v1.8.0 | "WHAT WAS DONE" report (without a command list); `rodar.bat` with QuickEdit off; `watchdog.bat` restarts it by itself |
+| Agent | v1.7.0 | `task_done`: TXT report written and opened on the user's screen |
+| Agent | v1.5.1 | Consented god mode in chat; SKILL.md downloaded at boot and every 60 s |
+| Agent | v1.4.0 | Universal reading (format by magic bytes) and in chunks, with no size cap |
+| Agent | v1.3.0 | Windows support (`cmd.exe`, lock with Windows patterns, internal trash) |
+| Relay | **v1.5.2** (current) | Chunked downloads arrive whole |
+| Relay | v1.3.0 | Lane per machine: own token and queue, commands do not cross |
+| Relay | v1.2.0 | Entire state in `.ponte-estado.json`; reconnect delivers pending items under 24 h; "connected" window of 45 s |
 
-## Perguntas frequentes
+## FAQ
 
-**A IA pode formatar meu PC?** Não. O agente recusa comandos de destruição em
-massa antes de executar, apaga arquivos só para a lixeira (com undo) e não
-enxerga nada fora da sua home.
+**Can the AI format my PC?** No. The agent refuses mass-destruction commands
+before running them, deletes files only to the trash (with undo), and cannot
+see anything outside your home.
 
-**A IA pode ligar o `run_command` sozinha?** Os modos supervisionado e
-autônomo só mudam com um flag digitado por você no terminal do seu PC. O modo
-deus é a exceção consentida: a IA pergunta no chat e só ativa com o seu
-aceite; a recusa fica registrada.
+**Can the AI turn on `run_command` by itself?** The supervised and
+autonomous modes only change with a flag typed by you in your PC's terminal. God
+mode is the consented exception: the AI asks in chat and only activates it with
+your acceptance; a refusal is recorded.
 
-**Preciso abrir portas no meu roteador?** Não. O agente faz requests de saída
-para o relay; o que atravessa a internet é JSON de metadados. Conteúdo de
-arquivo não fica no ar: binários vão em base64, sob demanda, por comando seu.
+**Do I need to open ports on my router?** No. The agent makes outbound requests
+to the relay; what crosses the internet is metadata JSON. File content is not
+left out in the open: binaries go in base64, on demand, by your command.
 
-**Funciona no Windows?** Sim, desde o agente v1.3.0: `run_command` via
-`cmd.exe`, trava anticatástrofe com padrões Windows e lixeira interna do
-agente (não é a Lixeira do Windows; restaure com `restore`/`undo_last`). No
-Windows o `rodar.bat` desliga o QuickEdit — clicar no console não congela mais
-o agente — e o `watchdog.bat` religa o agente se ele morrer. Também roda em
+**Does it work on Windows?** Yes, since agent v1.3.0: `run_command` via
+`cmd.exe`, anti-catastrophe lock with Windows patterns, and the agent's internal
+trash (not the Windows Recycle Bin; restore with `restore`/`undo_last`). On
+Windows `rodar.bat` turns QuickEdit off — clicking the console no longer freezes
+the agent — and `watchdog.bat` restarts the agent if it dies. It also runs on
 Termux/Android (v1.10.1).
 
-**E arquivos enormes (vídeo, ISO, log de 1 GB)?** A leitura é por pedaços:
-`file_info` diz o formato real (magic bytes), `read_text`/`read_binary` leem
-de `offset` em `offset` (até 6 MB por chamada) e devolvem `proximoOffset`. O
-arquivo inteiro não precisa caber na memória nem na ponte.
+**What about huge files (video, ISO, 1 GB log)?** Reading is done in chunks:
+`file_info` gives the real format (magic bytes), `read_text`/`read_binary` read
+`offset` by `offset` (up to 6 MB per call) and return `proximoOffset`. The
+whole file does not need to fit in memory or on the bridge.
 
-## Aviso legal, privacidade e uso responsável
+## Legal notice, privacy, and responsible use
 
-**Uso permitido.** A ponte existe para você operar **o seu próprio
-computador** (ou máquina de quem te deu autorização expressa) pela sua IA. No
-Brasil, invadir dispositivo informático alheio é crime (art. 154-A do Código
-Penal, incluído pela Lei nº 12.737/2012), assim como impedir ou perturbar
-serviço informático (art. 266). Use só no que é seu ou no que tiver permissão
-— o software assume que a instalação foi feita pelo dono da máquina, de forma
-visível e consciente (o agente roda em primeiro plano, com banner, e o
-`run_command` só existe nos modos que você mesmo ativa).
+**Permitted use.** The bridge exists for you to operate **your own
+computer** (or a machine whose owner gave you express authorization) through your AI. In
+Brazil, invading someone else's computing device is a crime (art. 154-A of the Criminal
+Code, added by Law No. 12,737/2012), as is preventing or disturbing a
+computing service (art. 266). Only use it on what is yours or what you have permission
+for — the software assumes the installation was done by the machine's owner, visibly
+and knowingly (the agent runs in the foreground, with a banner, and
+`run_command` only exists in the modes you enable yourself).
 
-**Privacidade (LGPD, Lei nº 13.709/2018).** O agente coleta no SEU PC
-metadados da máquina (usuário, nome do host, CPU, RAM, versão do Node) e os
-envia **ao relay que VOCÊ hospeda**; conteúdo de arquivos só trafega quando
-uma ação sua pede, sempre entre o seu PC e o seu relay. **Este projeto não tem
-telemetria**: nenhuma informação vai para os autores ou para terceiros — os
-únicos contatos de rede do agente são o seu relay e o
-`raw.githubusercontent.com` (auto-atualização da SKILL.md). Quem opera a ponte
-é o controlador dos dados nos termos da LGPD; o software é uma ferramenta
-neutra e a base legal do tratamento é do operador.
+**Privacy (LGPD, Law No. 13,709/2018).** The agent collects on YOUR PC
+machine metadata (user, host name, CPU, RAM, Node version) and sends it
+**to the relay YOU host**; file content only travels when an action of yours
+asks for it, always between your PC and your relay. **This project has no
+telemetry**: no information goes to the authors or to third parties — the
+agent's only network contacts are your relay and
+`raw.githubusercontent.com` (SKILL.md auto-update). Whoever operates the bridge
+is the data controller under the LGPD; the software is a neutral tool,
+and the legal basis for processing belongs to the operator.
 
-**Sem garantia.** O código vem "COMO ESTÁ", nos termos da licença MIT
-([LICENSE](LICENSE)). Segurança é um processo: leia a
-[política de segurança](SECURITY.md) antes de reportar vulnerabilidades e os
-avisos de terceiros em [NOTICE.md](NOTICE.md).
+**No warranty.** The code comes "AS IS", under the MIT license
+([LICENSE](LICENSE)). Security is a process: read the
+[security policy](SECURITY.md) before reporting vulnerabilities, and the
+third-party notices in [NOTICE.md](NOTICE.md).
 
-## Contribuindo
+## Contributing
 
-Abra issues e PRs. Relatos do agente em outras distros, no Windows e no Termux
-são os mais úteis; para mudanças maiores, descreva o caso de uso numa issue
-antes.
+Open issues and PRs. Agent reports on other distros, on Windows, and on Termux
+are the most useful; for bigger changes, describe the use case in an issue
+first.
 
-### Publicar uma release (tudo numa tacada)
+### Publishing a release (all in one go)
 
-O repositório tem um script que faz o fluxo inteiro de release: bumpeia a
-versão, roda os testes, commita, cria a tag, faz push, **publica no npm** e
-cria a release no GitHub (com o `agent.js` anexado).
-
-```bash
-./publicar.sh minor "adiciona a ação que_missing"
-./publicar.sh patch "corrige o X"
-./publicar.sh major  "quebra de compatibilidade"
-./publicar.sh --dry-run minor "só pra ver"   # mostra o que faria
-```
-
-Ou, pelos scripts do npm:
+The repository has a script that runs the whole release flow: bumps the
+version, runs the tests, commits, creates the tag, pushes, **publishes to npm**,
+and creates the release on GitHub (with `agent.js` attached).
 
 ```bash
-npm run release:minor -- "mensagem"
-npm run release:patch -- "mensagem"
+./publicar.sh minor "adds the que_missing action"
+./publicar.sh patch "fixes X"
+./publicar.sh major  "breaking change"
+./publicar.sh --dry-run minor "just to see"   # shows what it would do
 ```
 
-**O que ele faz, na ordem:**
+Or, via the npm scripts:
 
-1. checa repo limpo, branch `main`, `node`/`npm`/`gh` presentes e credenciais
-2. bumpeia a versão do **agente** (`package.json` + `agente/agent.js` +
-   `agente/teste-trava.cjs` + badge do README) e calcula a **tag do repo**
-3. roda `node agente/teste-trava.cjs` — se falhar, para tudo
+```bash
+npm run release:minor -- "message"
+npm run release:patch -- "message"
+```
+
+**What it does, in order:**
+
+1. checks clean repo, `main` branch, `node`/`npm`/`gh` present, and credentials
+2. bumps the **agent** version (`package.json` + `agente/agent.js` +
+   `agente/teste-trava.cjs` + README badge) and computes the **repo tag**
+3. runs `node agente/teste-trava.cjs` — if it fails, everything stops
 4. `git commit` + `git tag` + `git push`
-5. `npm publish` — o `npx` passa a servir a versão nova sozinho
-6. `gh release create` com o corpo no modelo das anteriores e o `agent.js`
-   anexado
+5. `npm publish` — `npx` starts serving the new version on its own
+6. `gh release create` with the body following the previous ones' template and `agent.js`
+   attached
 
-**Regra de versão:**
+**Version rule:**
 
-| | Onde | Exemplo |
+| | Where | Example |
 |---|---|---|
-| Agente / npm | `package.json` + `agente/agent.js` | `1.14.0` → `1.15.0` |
+| Agent / npm | `package.json` + `agente/agent.js` | `1.14.0` → `1.15.0` |
 | Repo (tag) | GitHub | `v2.9.0` → `v2.10.0` |
 
-Bump `patch` no agente → bump `patch` na tag do repo. Bump `minor`/`major` no
-agente → bump `minor` na tag do repo.
+Bump `patch` on the agent → bump `patch` on the repo tag. Bump `minor`/`major` on
+the agent → bump `minor` on the repo tag.
 
-**Release notes customizadas:** copie
-[`RELEASE_NOTES.exemplo.md`](RELEASE_NOTES.exemplo.md) para
-`RELEASE_NOTES.md` (na raiz) e escreva o que quiser. A primeira linha vira o
-resumo do título da release. O arquivo é local (está no `.gitignore`) — não
-vai para o repo. Sem ele, o script monta o corpo automático com os commits
-desde a última tag.
+**Custom release notes:** copy
+[`RELEASE_NOTES.exemplo.md`](RELEASE_NOTES.exemplo.md) to
+`RELEASE_NOTES.md` (at the root) and write whatever you want. The first line becomes
+the release title summary. The file is local (it is in `.gitignore`) — it does not
+go to the repo. Without it, the script builds the automatic body from the commits
+since the last tag.
 
-**Credenciais:** `npm` usa o `~/.npmrc`; `gh` usa `gh auth login` (ou
-`GH_TOKEN` no ambiente).
+**Credentials:** `npm` uses `~/.npmrc`; `gh` uses `gh auth login` (or
+`GH_TOKEN` in the environment).
 
-> ATENCAO: O npm propaga em ~5-20 min. Logo depois de publicar, `npm view
-> ponte-local versions` ainda pode mostrar só a versão antiga — é normal.
+> ATTENTION: npm propagates in ~5-20 min. Right after publishing, `npm view
+> ponte-local versions` may still show only the old version — that is normal.
 
-## Segurança
+## Security
 
-Encontrou uma vulnerabilidade? **Não abra issue pública.** Siga a
-[política de segurança](SECURITY.md) e reporte em privado.
+Found a vulnerability? **Do not open a public issue.** Follow the
+[security policy](SECURITY.md) and report it privately.
 
-## Licença
+## License
 
 [MIT](LICENSE) © micsxnn
