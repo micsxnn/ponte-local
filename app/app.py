@@ -10,7 +10,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, Gio  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
 
 from ponte_local import config  # noqa: E402
 from ponte_local.agent import AgentManager  # noqa: E402
@@ -25,6 +25,7 @@ class PonteApplication(Adw.Application):
 
     def do_startup(self):
         Adw.Application.do_startup(self)
+        self._load_css()
         self._add("settings", self._settings)
         self._add("check-update", self._check_update)
         self._add("about", self._about)
@@ -32,6 +33,19 @@ class PonteApplication(Adw.Application):
         self.set_accels_for_action("app.settings", ["<primary>comma"])
         self.set_accels_for_action("app.check-update", ["<primary>r"])
         self.set_accels_for_action("app.quit", ["<primary>q"])
+
+    @staticmethod
+    def _load_css() -> None:
+        provider = Gtk.CssProvider()
+        provider.load_from_data(
+            ".compact-button { padding: 2px 10px; min-height: 0; }\n"
+            ".chat-card { padding: 10px 12px; }\n"
+        )
+        display = Gdk.Display.get_default()
+        if display is not None:
+            Gtk.StyleContext.add_provider_for_display(
+                display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
 
     def _add(self, name: str, callback) -> None:
         action = Gio.SimpleAction.new(name, None)
@@ -45,6 +59,7 @@ class PonteApplication(Adw.Application):
 
     def do_shutdown(self):
         if self.window is not None:
+            self.window.dispose()
             self.window.manager.dispose()
             self.window = None
         Adw.Application.do_shutdown(self)

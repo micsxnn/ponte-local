@@ -1,17 +1,17 @@
 {
-  "versao": "4.8.1",
+  "versao": "4.9.0",
   "descricao": "Pacote de arquivos da skill do Ponte Local. O agente usa este manifesto para manter a skill completa e atualizada na maquina do usuario (inclusive arquivos novos e recursos extras), e o comando 'npx ponte-local update' usa o mesmo manifesto para atualizar a instalacao do usuario.",
   "arquivos": [
     {
       "origem": "SKILL.md",
       "destino": "SKILL.md",
-      "sha256": "36dbb39df16808c515d56a0e4c63cde21b89bcefe00f46505a304bc15c49a8ce",
+      "sha256": "ccd60ff3cae92fdf067a4b7c1f164f643aac02a7b0b092a4ac44f3f99606d518",
       "descricao": "Especificacao principal da skill (a que a IA na VM leia)"
     },
     {
       "origem": "agente/SKILL.md",
       "destino": "SKILL-MAQUINA.md",
-      "sha256": "88d5fbf6879fa46c8371fe3f0b6d182fb227403ecdc5f6ed48a25c7f7bf561f5",
+      "sha256": "defbca440d44ba563026c920fefc329a8a898ea02806f9149dba6f37494e3c3b",
       "descricao": "Variante da skill para a IA que esta dentro da maquina do usuario"
     },
     {

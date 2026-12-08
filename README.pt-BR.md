@@ -19,7 +19,7 @@ npx ponte-local start --server https://SEU-RELAY --token SEU_TOKEN --save
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-3fb950)](LICENSE)
 [![npm](https://img.shields.io/npm/v/ponte-local?label=npm&color=cb3837)](https://www.npmjs.com/package/ponte-local)
 [![Agente](https://img.shields.io/badge/agente-v1.20.3-3fb950)](agente/agent.js)
-[![Relay](https://img.shields.io/badge/relay-v1.5.4-3fb950)](relay/ponte-store.ts)
+[![Relay](https://img.shields.io/badge/relay-v1.6.0-3fb950)](relay/ponte-store.ts)
 [![Node](https://img.shields.io/badge/node-%E2%89%A5%2018-3fb950)](https://nodejs.org)
 [![Plataformas](https://img.shields.io/badge/plataformas-Linux%20%7C%20Windows%20%7C%20Termux-f59e0b)](#requisitos)
 [![Dependências do agente](https://img.shields.io/badge/depend%C3%AAncias%20do%20agente-0-3fb950)](#vis%C3%A3o-geral)
@@ -108,6 +108,9 @@ SSH, nada para configurar no roteador.
 - **Pronto para IA** — a `SKILL.md` ensina qualquer IA com `curl` a instalar
   e operar; o agente baixa e atualiza a skill sozinho (boot + a cada 60 s,
   com ETag: 304 = zero bytes).
+- **Conversa ao vivo** — texto e imagens do usuário para a IA pelo app, com
+  respostas em ~1,5 s. Se a IA não conseguir ler a imagem, a skill manda ela
+  avisar o usuário em vez de inventar.
 - **Sem telemetria** — nenhum dado vai para os autores: os únicos contatos
   de rede do agente são o seu relay e o `raw.githubusercontent.com`.
 
@@ -343,6 +346,8 @@ config. Ela só lê a spec e monta os comandos que manda pro relay.
 | `npx ponte-local acoes` | VM da IA | as 34 ações, com args e descrição |
 | `POST /api/ponte/cmd` | via relay | o que a IA **manda** pro PC |
 | `GET /api/ponte/results` | via relay | o que a IA **recebe** do PC |
+| `GET/POST /api/ponte/chat/ai` | via relay | mensagens/imagens do usuário e respostas da IA |
+| `GET/POST /api/ponte/chat` | via relay | o app lê e entrega a conversa da lane |
 
 A IA **nunca** roda `start` na VM: `start` é do usuário. Se a IA precisar
 instalar o agente no PC do usuário, ela **manda o comando** pro usuário
@@ -365,7 +370,17 @@ para continuar; fechar pede confirmação e desconecta o agente.
 | **Supervisionado** | cada `run_command` abre uma janela de aprovação no app |
 | **Autônomo** | executa direto, com a trava anticatástrofe |
 | **Deus** | como autônomo, sem confirmação (com aviso e aceite) |
+| **Conversa** | envie texto e imagens para a IA ao vivo; ela responde no app |
 | **Atualizar** | baixa a nova release do GitHub e aplica ao reiniciar |
+
+A conversa é um canal separado dos comandos. A IA consulta as mensagens pelo
+relay e responde; se ela não conseguir ler uma imagem, a SKILL manda avisar o
+usuário em vez de inventar o conteúdo.
+
+> A conversa precisa do **relay 1.6.0+** (rotas `/api/ponte/chat*` e o novo
+> `ponte-store.ts`). Num relay antigo o app mostra "Atualize o relay para usar
+> a conversa" e o resto continua funcionando. O passo a passo de cópia está em
+> [`relay/RESTAURAR.md`](relay/RESTAURAR.md).
 
 O primeiro uso tem um **assistente**: ele gera os tokens (admin e da
 máquina), mostra o bloco `.env` e o checklist para publicar o relay no seu
@@ -457,7 +472,7 @@ cd ponte-relay
 #   agente/agent.js       → download/ponte-agent/agent.js
 export PONTE_TOKEN_NETBOOK=$(openssl rand -hex 12)   # vai para a máquina 1
 export PONTE_TOKEN_WINDOWS=$(openssl rand -hex 16)   # vai para a máquina 2 (se houver)
-export PONTE_ADMIN_TOKEN=<redacted>(openssl rand -hex 16)     # só para quem injeta comandos
+export PONTE_ADMIN_TOKEN=$(openssl rand -hex 16)     # só para quem injeta comandos
 npm run dev    # Next.js 16+? deixe cacheComponents: false no next.config.ts (ver SKILL.md)
 ```
 
@@ -567,10 +582,14 @@ ponte-local/
 │   ├── rodar.bat          ← religa com log em arquivo + QuickEdit off (Windows)
 │   └── watchdog.bat       ← vigia e religa o agente sozinho (Windows)
 ├── relay/
-│   ├── ponte-store.ts     ← estado do relay: lanes por máquina, fila, claim/lease, seq + snapshot em disco
-│   ├── api/…/route.ts     ← poll · result · cmd · results · status · download
+│   ├── ponte-store.ts     ← estado: lanes, fila, claim/lease, chat + snapshot em disco
+│   ├── api/…/route.ts     ← poll · result · cmd · results · status · download · chat
 │   ├── painel/page.tsx    ← painel mínimo: um cartão por máquina (specs + luz)
 │   └── RESTAURAR.md       ← recriar o relay do zero numa VM nova
+├── app/                   ← app desktop nativo (GTK4/libadwaita)
+│   ├── ponte_local/       ← UI, agente, config, chat, updater e ícones
+│   ├── resources/icons/   ← SF Symbols usados na interface
+│   └── build-appimage.sh  ← empacota o AppImage (PyInstaller + Node)
 ├── operador/
 │   ├── ponte.py           ← CLI do operador (injeta comandos, lê resultados)
 │   └── teste-ponte*.sh    ← testes E2E de referência
@@ -581,6 +600,8 @@ ponte-local/
 
 | Componente | Versão | O que trouxe |
 |------------|--------|--------------|
+| App | **v2.1.0** (atual) | **Conversa ao vivo (texto + imagens)** no app nativo: campo de mensagem, anexo de imagem com redução para 1600 px/JPEG, polling de 1,5 s das respostas da IA, botões Conectar/Desconectar compactos e fallback para a IA avisar quando não conseguir ler uma imagem. Relay 1.6.0 com `/api/ponte/chat*`; Skill 4.9.0 com o protocolo. |
+| Relay | **v1.6.0** (atual) | **Chat por lane**: `/api/ponte/chat` (agente), `/api/ponte/chat/ai` (admin) e `/api/ponte/chat/image?id=`; texto e imagens (jpeg/png/webp/gif, 8 MB), 200 mensagens por lane, imagens em `PONTE_DATA_DIR/ponte-chat/` (0600) e apenas metadados no snapshot. As rotas de chat **não** marcam presença — `/status` continua refletindo só o poll do agente. |
 | Agente | **v1.20.3** (atual) | **Auditoria profunda (v1.20.3)**: `run_command` rejeita `cwd` absoluto (bug: `path.resolve(home, "/etc")` ignorava a home); `apiCall` agora respeita o status HTTP (4xx/5xx rejeitam em vez de virarem "sucesso"); o `pollMs` tem teto (relay não deixa o agente dormindo horas); o cursor zera na queda de conexão (relay reiniciado com estado perdido não fazia mais o agente receber nada); `god_mode {"declined":true}` **desliga** o modo deus de verdade (antes só registrava a recusa e devolvia `godMode:false` mentindo); comando recusado pelo relay não volta mais pela fila (não re-executa); erros de arquivo legíveis (sem `ENOENT` cru); `command_stop` documentado; `cwd` documentado como relativo em SKILL.md e agente/SKILL.md; operador `ponte.py` não consome mais o resultado de comando paralelo. Relay v1.5.4: cursor do poll é o **maior ID** (não a contagem). |
 | Agente | v1.20.2 | **Segurança reforçada (v1.20.2)**: o `rm`/`rmdir`/`del` do shell agora passa pela lixeira do agente (reversível com `undo_last`/`restore`); exclusão em área de sistema, home inteira, alias/elevador (`/bin/rm`, `sudo rm`) e variável não resolvida são recusados. Integridade no auto-update: manifesto com hashes SHA-256 (validação ao baixar), hash do `agent.js` conferido, assinatura Ed25519 opcional. Relay: snapshot/contador em 0600, pasta de dados em 0700, aviso quando relay em `http://`. |
 | Agente | v1.20.1 | **Auditoria de segurança (segunda rodada)**: a trava estava lendo o *primeiro token* do comando como "comando real" — e isso deixava passar, no modo autônomo, `busybox rm -rf /`, `r=rm; $r -rf /`, `for f in /etc/*; do rm -rf $f; done` e `awk 'BEGIN{system("rm -rf /")}'`. Agora o comando real é resolvido (alias, variável, loop, `awk system()`), a escrita em arquivo de sistema (redirect, `tee`, `truncate`, `install`, `dd of=`) é recusada, `cd` para fora da home é bloqueado, e a leitura da config/log do agente não passa mais por glob/pasta/`find -exec`. No relay: snapshot e contador em 0600 e pasta de dados em 0700, aviso quando o relay está em `http://` (token em claro) |

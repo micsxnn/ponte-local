@@ -19,7 +19,7 @@ npx ponte-local start --server https://YOUR-RELAY --token YOUR_TOKEN --save
 [![MIT License](https://img.shields.io/badge/licen%C3%A7a-MIT-3fb950)](LICENSE)
 [![npm](https://img.shields.io/npm/v/ponte-local?label=npm&color=cb3837)](https://www.npmjs.com/package/ponte-local)
 [![Agent](https://img.shields.io/badge/agente-v1.20.3-3fb950)](agente/agent.js)
-[![Relay](https://img.shields.io/badge/relay-v1.5.4-3fb950)](relay/ponte-store.ts)
+[![Relay](https://img.shields.io/badge/relay-v1.6.0-3fb950)](relay/ponte-store.ts)
 [![Node](https://img.shields.io/badge/node-%E2%89%A5%2018-3fb950)](https://nodejs.org)
 [![Platforms](https://img.shields.io/badge/plataformas-Linux%20%7C%20Windows%20%7C%20Termux-f59e0b)](#requirements)
 [![Agent dependencies](https://img.shields.io/badge/depend%C3%AAncias%20do%20agente-0-3fb950)](#overview)
@@ -105,6 +105,9 @@ SSH, nothing to configure on the router.
 - **AI-ready** — `SKILL.md` teaches any AI with `curl` to install and
   operate it; the agent downloads and updates the skill by itself (boot + every
   60 s, with ETag: 304 = zero bytes).
+- **Live conversation** — the user sends text and images to the AI from the
+  app and gets replies in about 1.5 s. If the AI cannot read an image, the
+  skill tells it to say so instead of making it up.
 - **No telemetry** — no data goes to the authors: the agent's only network
   contacts are your relay and `raw.githubusercontent.com`.
 
@@ -341,6 +344,8 @@ config. It only reads the spec and builds the commands it sends to the relay.
 | `npx ponte-local acoes` | AI's VM | the 34 actions, with args and description |
 | `POST /api/ponte/cmd` | via relay | what the AI **sends** to the PC |
 | `GET /api/ponte/results` | via relay | what the AI **receives** from the PC |
+| `GET/POST /api/ponte/chat/ai` | via relay | the user's messages/images and the AI's replies |
+| `GET/POST /api/ponte/chat` | via relay | the app reads and posts the lane conversation |
 
 The AI **never** runs `start` on the VM: `start` belongs to the user. If the AI
 needs to install the agent on the user's PC, it **sends the command** for the user
@@ -363,7 +368,17 @@ to continue; closing asks for confirmation and disconnects the agent.
 | **Supervised** | each `run_command` opens an approval window in the app |
 | **Autonomous** | runs directly, with the anti-catastrophe lock |
 | **God mode** | like autonomous, without confirmation (with warning and acceptance) |
+| **Conversation** | send text and images to the AI live; it replies in the app |
 | **Update** | downloads the new release from GitHub and applies it on restart |
+
+The conversation is a channel separate from commands. The AI reads the
+messages through the relay and replies; if it cannot read an image, the skill
+tells it to warn the user instead of inventing the content.
+
+> The conversation needs **relay 1.6.0+** (the `/api/ponte/chat*` routes and
+> the updated `ponte-store.ts`). On an older relay the app shows "Update the
+> relay to use the conversation" and everything else keeps working. The copy
+> steps are in [`relay/RESTAURAR.md`](relay/RESTAURAR.md).
 
 First use has a **setup assistant**: it generates the tokens (admin and
 machine), shows the `.env` block and the checklist to publish the relay on your
@@ -566,10 +581,14 @@ ponte-local/
 │   ├── rodar.bat          ← restarts with log to file + QuickEdit off (Windows)
 │   └── watchdog.bat       ← watches and restarts the agent by itself (Windows)
 ├── relay/
-│   ├── ponte-store.ts     ← relay state: lanes per machine, queue, claim/lease, seq + disk snapshot
-│   ├── api/…/route.ts     ← poll · result · cmd · results · status · download
+│   ├── ponte-store.ts     ← state: lanes, queue, claim/lease, chat + disk snapshot
+│   ├── api/…/route.ts     ← poll · result · cmd · results · status · download · chat
 │   ├── painel/page.tsx    ← minimal panel: one card per machine (specs + light)
 │   └── RESTAURAR.md       ← recreate the relay from scratch on a new VM
+├── app/                   ← native desktop app (GTK4/libadwaita)
+│   ├── ponte_local/       ← UI, agent, config, chat, updater, icons
+│   ├── resources/icons/   ← SF Symbols used by the UI
+│   └── build-appimage.sh  ← builds the AppImage (PyInstaller + Node)
 ├── operador/
 │   ├── ponte.py           ← operator CLI (injects commands, reads results)
 │   └── teste-ponte*.sh    ← reference E2E tests
@@ -580,6 +599,8 @@ ponte-local/
 
 | Component | Version | What it brought |
 |------------|--------|--------------|
+| App | **v2.1.0** (current) | **Live conversation (text + images)** in the native app: message field, image attachment reduced to 1600 px/JPEG, 1.5 s polling for AI replies, compact Connect/Disconnect buttons, and a fallback so the AI warns the user when it cannot read an image. Relay 1.6.0 with `/api/ponte/chat*`; Skill 4.9.0 with the protocol. |
+| Relay | **v1.6.0** (current) | **Per-lane chat**: `/api/ponte/chat` (agent), `/api/ponte/chat/ai` (admin), and `/api/ponte/chat/image?id=`; text and images (jpeg/png/webp/gif, 8 MB), 200 messages per lane, images in `PONTE_DATA_DIR/ponte-chat/` (0600), and only metadata in the snapshot. Chat routes **do not** mark presence — `/status` still reflects only the agent's poll. |
 | Agent | **v1.20.3** (current) | **Deep audit (v1.20.3)**: `run_command` rejects absolute `cwd` (bug: `path.resolve(home, "/etc")` ignored the home); `apiCall` now respects the HTTP status (4xx/5xx reject instead of becoming "success"); `pollMs` has a cap (the relay no longer lets the agent sleep for hours); the cursor resets on connection loss (a relay restarted with lost state no longer left the agent receiving nothing); `god_mode {"declined":true}` **really turns off** god mode (before it only recorded the refusal and returned `godMode:false`, lying); commands refused by the relay no longer come back through the queue (no re-execution); readable file errors (no raw `ENOENT`); `command_stop` documented; `cwd` documented as relative in SKILL.md and agente/SKILL.md; operator `ponte.py` no longer consumes a parallel command's result. Relay v1.5.4: the poll cursor is the **largest ID** (not the count). |
 | Agent | v1.20.2 | **Hardened security (v1.20.2)**: the shell's `rm`/`rmdir`/`del` now goes through the agent's trash (reversible with `undo_last`/`restore`); deletion in system areas, the whole home, alias/elevator (`/bin/rm`, `sudo rm`), and unresolved variables are refused. Integrity in auto-update: manifest with SHA-256 hashes (validated on download), `agent.js` hash checked, optional Ed25519 signature. Relay: snapshot/counter at 0600, data folder at 0700, warning when the relay is on `http://`. |
 | Agent | v1.20.1 | **Security audit (second round)**: the lock was reading the command's *first token* as the "real command" — and that let `busybox rm -rf /`, `r=rm; $r -rf /`, `for f in /etc/*; do rm -rf $f; done`, and `awk 'BEGIN{system("rm -rf /")}'` through in autonomous mode. Now the real command is resolved (alias, variable, loop, `awk system()`), writes to system files (redirect, `tee`, `truncate`, `install`, `dd of=`) are refused, `cd` outside the home is blocked, and reading the agent's config/log no longer passes through glob/folder/`find -exec`. On the relay: snapshot and counter at 0600 and data folder at 0700, warning when the relay is on `http://` (token in the clear) |

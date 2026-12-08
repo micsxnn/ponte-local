@@ -24,6 +24,9 @@ Do clone deste repo (`git clone https://github.com/micsxnn/ponte-local`):
 | `relay/api/results/route.ts`             | `src/app/api/ponte/results/route.ts`             |
 | `relay/api/status/route.ts`              | `src/app/api/ponte/status/route.ts`              |
 | `relay/api/download/route.ts`            | `src/app/api/ponte/download/route.ts`            |
+| `relay/api/chat/route.ts`                | `src/app/api/ponte/chat/route.ts`                |
+| `relay/api/chat/ai/route.ts`             | `src/app/api/ponte/chat/ai/route.ts`             |
+| `relay/api/chat/image/route.ts`          | `src/app/api/ponte/chat/image/route.ts`          |
 | `relay/painel/page.tsx`                  | `src/app/page.tsx` (painel mínimo de status)     |
 | `agente/agent.js`                        | `download/ponte-agent/agent.js` (a rota `/api/ponte/download` serve esse caminho) |
 
@@ -95,3 +98,7 @@ O arquivo é runtime — não versionar (já está no `.gitignore` do repo). O
 histórico completo continua no PC (`~/ponte-agent/ponte-log.jsonl`). O
 reconnect do agente (poll sem cursor) entrega os pendentes <24h da lane dele;
 o que passa disso é descartado.
+
+A conversa ao vivo (texto + imagens) usa o mesmo `PONTE_DATA_DIR`: as imagens
+ficam em `ponte-chat/<id>.<ext>` (0600) e só os metadados entram no snapshot.
+O limite é 200 mensagens por lane; imagens de mensagens podadas são apagadas.

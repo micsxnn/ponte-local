@@ -678,6 +678,22 @@ aceita ambos os estilos conforme o SO dele.
 
 Resposta de cada comando: `{"id","ok","data"|"error","durationMs","ts"}`.
 
+### Conversa ao vivo (texto e imagens)
+
+O app do usuário tem uma conversa separada do `/cmd`. Leia o que ele mandou
+com `GET /api/ponte/chat/ai?lane=<lane>&since=<N>` (header `x-ponte-admin`).
+O retorno traz mensagens `from:"user"` e `from:"ai"`; guarde o `lastId`.
+Responda com `POST /api/ponte/chat/ai` e
+`{"lane":"...","kind":"text","text":"..."}`. Para uma imagem, baixe
+`GET /api/ponte/chat/image?id=<id>` (mesmo header admin) e use o arquivo se
+seu ambiente conseguir ver imagens.
+
+Se não conseguir ler a imagem (modelo sem visão, formato inválido, download
+falhou), **avise o usuário no chat** e peça descrição ou outro formato; não
+invente o conteúdo. Se `/api/ponte/chat/ai` responder 404, o relay é antigo:
+avise que é preciso atualizar o relay com as rotas `/api/ponte/chat*`. Cheque o chat antes de tarefas longas, entre comandos
+demorados e depois do `task_done` — o usuário pode mudar o rumo no meio.
+
 ## Lendo qualquer arquivo — formato e tamanho (agente v1.4.0)
 
 Não existe mais "arquivo grande demais" nem "formato desconhecido". A receita,

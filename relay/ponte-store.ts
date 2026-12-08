@@ -1,7 +1,8 @@
 // Ponte Local — estado compartilhado do relay.
-// O relay guarda comandos a serem executados pelos agentes nos PCs do usuário
-// e os resultados devolvidos por eles. Nada de arquivos trafega aqui —
-// apenas JSON de metadados/operações.
+// O relay guarda comandos a serem executados pelos agentes nos PCs do usuário,
+// os resultados devolvidos por eles e a conversa ao vivo por lane.
+// v1.6.0: a conversa pode ter imagens, mas os BYTES ficam em
+// PONTE_DATA_DIR/ponte-chat/ (0600); o snapshot guarda só metadados.
 //
 // Lanes (v1.3.0) — uma lane por máquina, fim do token único:
 // - Cada agente autentica com SEU token; o token determina a lane.
@@ -71,6 +72,25 @@ export interface LaneState {
   semToken?: boolean; // v1.5.1: lane que existia mas perdeu o token no .env
 }
 
+// Chat ao vivo por lane (v1.6.0): texto e imagens entre o app do usuário
+// (token de agente) e a IA (token admin). Só METADADOS da imagem ficam no
+// snapshot — os bytes moram em PONTE_DATA_DIR/ponte-chat/<id>.<ext>.
+export interface PonteChatImage {
+  mime: string;
+  name: string;
+  size: number;
+}
+
+export interface PonteChatMessage {
+  id: number;
+  lane: LaneId;
+  from: "user" | "ai";
+  kind: "text" | "image";
+  text?: string;
+  image?: PonteChatImage;
+  ts: number;
+}
+
 interface Snapshot {
   v: number;
   savedAt: number;
@@ -82,6 +102,10 @@ interface Snapshot {
   lanes: Record<LaneId, LaneState>;
   totalCommands: number;
   totalResults: number;
+  // v1.6.0: snapshot continua v2 — snapshots antigos sem estes campos valem
+  // como chat vazio / chatSeq 0 (ver ponte()).
+  chatSeq: number;
+  chat: PonteChatMessage[];
 }
 
 interface PonteState {
@@ -93,6 +117,8 @@ interface PonteState {
   lanes: Record<LaneId, LaneState>;
   totalCommands: number;
   totalResults: number;
+  chatSeq: number;
+  chat: PonteChatMessage[];
 }
 
 const g: {
@@ -112,6 +138,9 @@ const PENDING_MAX_AGE_MS = 24 * 60 * 60 * 1000; // pendente com mais de 24h morr
 const CLAIM_LEASE_MS = 120_000; // se o agente não responder em 2 min, libera de novo
 const LEASE_MAX_MS = 32 * 60 * 1000; // teto: run_command chega a 30 min
 const SNAPSHOT_EVERY_MS = 4000; // debounce das escritas não críticas
+const MAX_CHAT_PER_LANE = 200; // v1.6.0: mensagens de chat guardadas por lane
+const MAX_CHAT_TEXT = 8000; // v1.6.0: texto de chat
+const MAX_CHAT_IMAGE_BYTES = 8 * 1024 * 1024; // v1.6.0: imagem decodificada
 
 function estaClaimed(
   s: { claimed: Map<number, { t: number; lease: number } | number> },
@@ -147,6 +176,7 @@ try {
 }
 const SEQ_FILE = path.join(DATA_DIR, ".ponte-seq");
 const SNAPSHOT_FILE = path.join(DATA_DIR, ".ponte-estado.json");
+const CHAT_DIR = path.join(DATA_DIR, "ponte-chat");
 let avisouFalhaPersist = false;
 function avisaFalhaPersist(onde: string, e: unknown): void {
   if (avisouFalhaPersist) return;
@@ -235,6 +265,9 @@ export function saveSnapshot(s: PonteState): void {
       lanes: s.lanes,
       totalCommands: s.totalCommands,
       totalResults: s.totalResults,
+      // v1.6.0: metadados do chat — NUNCA os bytes da imagem
+      chatSeq: s.chatSeq,
+      chat: s.chat,
     };
     const tmp = SNAPSHOT_FILE + ".tmp";
     // v1.20.2: snapshot em 0600
@@ -283,6 +316,9 @@ export function ponte(): PonteState {
         lanes: snap.lanes,
         totalCommands: snap.totalCommands,
         totalResults: snap.totalResults,
+        // v1.6.0: snapshot antigo (v2 sem chat) = chat vazio, chatSeq 0
+        chatSeq: typeof snap.chatSeq === "number" ? snap.chatSeq : 0,
+        chat: Array.isArray(snap.chat) ? snap.chat : [],
       };
     } else {
       g.__ponteState2 = {
@@ -294,6 +330,8 @@ export function ponte(): PonteState {
         lanes: {},
         totalCommands: 0,
         totalResults: 0,
+        chatSeq: 0,
+        chat: [],
       };
     }
     // garante que todas as lanes do .env existem (v1.5.1: semToken para as que sumiram)
@@ -355,7 +393,7 @@ export function lanesComToken(): string[] {
 }
 
 export const ADMIN_TOKEN = tokensEnv("PONTE_ADMIN_TOKEN")[0] ?? "";
-export const PONTE_VERSION = "1.5.4";
+export const PONTE_VERSION = "1.6.0";
 export const CONNECTED_WINDOW_MS = 45_000;
 
 export function laneForAgent(token: string | null): LaneId | null {
@@ -560,4 +598,247 @@ export function pendentesDaLane(s: PonteState, lane: LaneId): number {
   return s.commands.filter(
     (c) => c.lane === lane && !temResultado(s, c.id) && agora - c.ts <= PENDING_MAX_AGE_MS
   ).length;
+}
+
+// ---------------------------------------------------------------------------
+// Chat ao vivo por lane (v1.6.0)
+// ---------------------------------------------------------------------------
+
+const CHAT_MIME_EXT: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+};
+
+function extensaoDoMime(mime: string): string {
+  const ext = CHAT_MIME_EXT[mime];
+  if (!ext) throw new Error("Tipo de imagem não permitido (use jpeg, png, webp ou gif)");
+  return ext;
+}
+
+function caminhoImagem(id: number, mime: string): string {
+  return path.join(CHAT_DIR, `${id}.${extensaoDoMime(mime)}`);
+}
+
+function garantirPastaChat(): void {
+  try {
+    fs.mkdirSync(CHAT_DIR, { recursive: true, mode: 0o700 });
+    try {
+      fs.chmodSync(CHAT_DIR, 0o700);
+    } catch (_) {
+      /* volume sem suporte a chmod: segue */
+    }
+  } catch (e) {
+    throw new ErroPersistencia(
+      `Não foi possível criar ${CHAT_DIR}: ${e instanceof Error ? e.message : e}`
+    );
+  }
+}
+
+// Confere os magic bytes — extensão/mime mentiroso não vira arquivo servido.
+function conteudoCombinaComMime(buf: Buffer, mime: string): boolean {
+  if (buf.length < 4) return false;
+  switch (mime) {
+    case "image/jpeg":
+      return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+    case "image/png":
+      return (
+        buf.length >= 8 &&
+        buf[0] === 0x89 &&
+        buf[1] === 0x50 &&
+        buf[2] === 0x4e &&
+        buf[3] === 0x47 &&
+        buf[4] === 0x0d &&
+        buf[5] === 0x0a &&
+        buf[6] === 0x1a &&
+        buf[7] === 0x0a
+      );
+    case "image/webp":
+      return (
+        buf.length >= 12 &&
+        buf.toString("ascii", 0, 4) === "RIFF" &&
+        buf.toString("ascii", 8, 12) === "WEBP"
+      );
+    case "image/gif":
+      return buf.toString("ascii", 0, 6) === "GIF87a" || buf.toString("ascii", 0, 6) === "GIF89a";
+    default:
+      return false;
+  }
+}
+
+function decodificaImagem(data: string): Buffer {
+  // Aceita base64 puro (contrato) e, por conveniência, data URL.
+  let b64 = data.trim();
+  if (b64.startsWith("data:")) {
+    const virgula = b64.indexOf(",");
+    if (virgula < 0) throw new Error("Imagem base64 inválida");
+    b64 = b64.slice(virgula + 1);
+  }
+  b64 = b64.replace(/\s+/g, "");
+  if (!b64) throw new Error("Imagem vazia");
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(b64)) throw new Error("Imagem base64 inválida");
+  if (b64.length % 4 !== 0) {
+    // padding opcional de alguns clientes
+    if (b64.length % 4 === 2) b64 += "==";
+    else if (b64.length % 4 === 3) b64 += "=";
+    else throw new Error("Imagem base64 inválida");
+  }
+  const buf = Buffer.from(b64, "base64");
+  if (!buf.length) throw new Error("Imagem vazia");
+  if (buf.length > MAX_CHAT_IMAGE_BYTES) {
+    throw new Error("Imagem grande demais (limite 8 MB)");
+  }
+  return buf;
+}
+
+function validaTextoChat(text: string | undefined): string | undefined {
+  if (text === undefined) return undefined;
+  if (typeof text !== "string") throw new Error("text deve ser string");
+  if (text.length > MAX_CHAT_TEXT) {
+    throw new Error(`Texto grande demais (limite ${MAX_CHAT_TEXT} caracteres)`);
+  }
+  return text;
+}
+
+export function addChatMessage(
+  lane: LaneId,
+  from: "user" | "ai",
+  kind: "text" | "image",
+  text: string | undefined,
+  image?: { mime: string; name: string; data: string }
+): PonteChatMessage {
+  if (!lane || typeof lane !== "string" || !LANE_RE.test(lane)) {
+    throw new Error("Lane ausente ou inválida");
+  }
+  if (from !== "user" && from !== "ai") {
+    throw new Error('from deve ser "user" ou "ai"');
+  }
+  if (kind !== "text" && kind !== "image") {
+    throw new Error('kind deve ser "text" ou "image"');
+  }
+  const texto = validaTextoChat(text);
+  if (kind === "text" && (!texto || !texto.trim())) {
+    throw new Error("Mensagem de texto vazia");
+  }
+  if (kind === "image" && (!image || typeof image !== "object")) {
+    throw new Error("Imagem ausente (esperado {mime,name,data})");
+  }
+
+  let imagemBuf: Buffer | null = null;
+  let imagemMeta: PonteChatImage | null = null;
+  if (kind === "image") {
+    const mime = String(image!.mime || "").toLowerCase();
+    extensaoDoMime(mime); // valida o tipo permitido
+    const nome = String(image!.name || "imagem").replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 200) || "imagem";
+    if (typeof image!.data !== "string") throw new Error("Imagem data deve ser base64");
+    imagemBuf = decodificaImagem(image!.data);
+    if (!conteudoCombinaComMime(imagemBuf, mime)) {
+      throw new Error("Conteúdo da imagem não corresponde ao tipo informado");
+    }
+    imagemMeta = { mime, name: nome, size: imagemBuf.length };
+  }
+
+  const s = ponte();
+  // Mesma regra do addCommand: não aceitar id que um restart perderia.
+  if (g.__pontePersistFalha) {
+    throw new ErroPersistencia(
+      `Relay sem persistência (última falha: ${g.__pontePersistFalha}) — mensagem recusada.`
+    );
+  }
+
+  const seqAnterior = s.chatSeq;
+  s.chatSeq++;
+  const msg: PonteChatMessage = {
+    id: s.chatSeq,
+    lane,
+    from,
+    kind,
+    ts: Date.now(),
+  };
+  if (texto !== undefined) msg.text = texto;
+  if (imagemMeta) msg.image = imagemMeta;
+
+  let arquivo: string | null = null;
+  try {
+    if (imagemBuf && imagemMeta) {
+      garantirPastaChat();
+      arquivo = caminhoImagem(msg.id, imagemMeta.mime);
+      fs.writeFileSync(arquivo, imagemBuf, { mode: 0o600 });
+      try {
+        fs.chmodSync(arquivo, 0o600);
+      } catch (_) {
+        /* volume sem suporte a chmod: segue */
+      }
+    }
+    s.chat.push(msg);
+
+    // prune: últimas MAX_CHAT_PER_LANE mensagens DESTA lane (as demais lanes
+    // não são tocadas). Arquivos das imagens removidas são apagados.
+    const daLane = s.chat.filter((m) => m.lane === lane);
+    if (daLane.length > MAX_CHAT_PER_LANE) {
+      const remover = new Set(daLane.slice(0, daLane.length - MAX_CHAT_PER_LANE).map((m) => m.id));
+      const removidas = s.chat.filter((m) => remover.has(m.id));
+      s.chat = s.chat.filter((m) => !remover.has(m.id));
+      for (const m of removidas) {
+        if (m.kind === "image" && m.image) {
+          try {
+            fs.unlinkSync(caminhoImagem(m.id, m.image.mime));
+          } catch (_) {
+            /* já não existe: segue */
+          }
+        }
+      }
+    }
+
+    saveSnapshot(s);
+    if (g.__pontePersistFalha) {
+      throw new ErroPersistencia(`Falha ao persistir chat: ${g.__pontePersistFalha}`);
+    }
+    return msg;
+  } catch (e) {
+    // Rollback: memória, contador e arquivo não podem ficar de fora do snapshot.
+    s.chat = s.chat.filter((m) => m.id !== msg.id);
+    s.chatSeq = seqAnterior;
+    if (arquivo) {
+      try {
+        fs.unlinkSync(arquivo);
+      } catch (_) {
+        /* nada a limpar */
+      }
+    }
+    throw e;
+  }
+}
+
+export function chatSince(since: number, lane: LaneId): PonteChatMessage[] {
+  const s = ponte();
+  return s.chat.filter((m) => m.lane === lane && m.id > since).sort((a, b) => a.id - b.id);
+}
+
+export function chatLastId(lane: LaneId): number {
+  const s = ponte();
+  let ultimo = 0;
+  for (const m of s.chat) {
+    if (m.lane === lane && m.id > ultimo) ultimo = m.id;
+  }
+  return ultimo;
+}
+
+export function readChatImage(
+  id: number,
+  lane?: LaneId
+): { mime: string; data: Buffer } | null {
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const s = ponte();
+  const msg = s.chat.find((m) => m.id === id);
+  if (!msg || msg.kind !== "image" || !msg.image) return null;
+  if (lane !== undefined && msg.lane !== lane) return null;
+  try {
+    const data = fs.readFileSync(caminhoImagem(msg.id, msg.image.mime));
+    return { mime: msg.image.mime, data };
+  } catch {
+    // mime corrompido no snapshot ou arquivo ausente: nada a servir
+    return null;
+  }
 }

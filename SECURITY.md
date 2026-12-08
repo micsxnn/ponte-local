@@ -27,7 +27,8 @@ Valem relatos sobre os três componentes:
 
 - `agente/agent.js` — o agente que roda no PC do usuário (travas, escopo,
   lixeira, manipulação de comandos do relay);
-- `relay/` — fila, autenticação por token, painel;
+- `relay/` — fila, autenticação por token, painel e conversa ao vivo;
+- `app/` — app desktop nativo (GTK4) e cliente da conversa;
 - `operador/ponte.py` — CLI que injeta comandos.
 
 Fora de escopo: ataques que exijam acesso físico à máquina do usuário,
@@ -49,3 +50,8 @@ gerados por varreduras automáticas sem evidência explorável.
 - **Trava anticatástrofe local**: o agente recusa destruição em massa
   (mkfs, dd para dispositivo, rm -r de sistema, format, diskpart etc.)
   antes de executar, independentemente do modo.
+- **Conversa por lane (v1.6.0)**: o app envia texto/imagem com o token da
+  própria máquina; o admin lê e responde. Imagens são validadas por magic
+  bytes (jpeg/png/webp/gif), limitadas a 8 MB e gravadas em
+  `PONTE_DATA_DIR/ponte-chat/<id>.<ext>` com permissão 0600. O chat não
+  marca presença — só o `/poll` do agente faz isso.

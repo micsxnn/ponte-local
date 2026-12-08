@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import queue
 import subprocess
 import threading
 import time
@@ -11,11 +12,13 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
+gi.require_version("GdkPixbuf", "2.0")
 
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from . import config  # noqa: E402
 from .agent import AgentManager  # noqa: E402
+from .chat import ChatClient, ChatError, encode_image  # noqa: E402
 from .icons import (  # noqa: E402
     ACCENT,
     AMBER,
@@ -32,6 +35,15 @@ from .updater import Updater  # noqa: E402
 from .version import APP_ID, APP_NAME, APP_VERSION  # noqa: E402
 
 README_URL = "https://github.com/micsxnn/ponte-local#passo-2--relay-no-ar"
+
+CHAT_POLL_MS = 1500
+CHAT_THUMB_MAX = 220
+CHAT_LIST_MIN_HEIGHT = 200
+CHAT_HINT = (
+    "A IA vê estas mensagens. Se não conseguir ler uma imagem, "
+    "ela deve avisar você."
+)
+CHAT_OUTDATED = "Atualize o relay para usar a conversa."
 
 STATUS_LABEL = {
     "stopped": "Desconectado",
@@ -75,6 +87,39 @@ def open_url(url: str) -> None:
     Gio.AppInfo.launch_default_for_uri(url, None)
 
 
+def scale_pixbuf(pixbuf: GdkPixbuf.Pixbuf, max_side: int) -> GdkPixbuf.Pixbuf:
+    width, height = pixbuf.get_width(), pixbuf.get_height()
+    if width <= 0 or height <= 0:
+        return pixbuf
+    scale = min(1.0, float(max_side) / float(max(width, height)))
+    if scale >= 1.0:
+        return pixbuf
+    return pixbuf.scale_simple(
+        max(1, int(round(width * scale))),
+        max(1, int(round(height * scale))),
+        GdkPixbuf.InterpType.BILINEAR,
+    )
+
+
+def pixbuf_from_bytes(data: bytes) -> GdkPixbuf.Pixbuf | None:
+    try:
+        stream = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(data))
+        return GdkPixbuf.Pixbuf.new_from_stream(stream, None)
+    except Exception:  # noqa: BLE001 - imagem corrompida vira "indisponível"
+        return None
+
+
+def format_clock(ts) -> str:
+    try:
+        stamp = float(ts)
+    except (TypeError, ValueError):
+        stamp = time.time()
+    # o relay manda ts em milissegundos; aceita segundos também
+    if stamp > 1e11:
+        stamp /= 1000.0
+    return time.strftime("%H:%M", time.localtime(stamp))
+
+
 class MainWindow(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application):
         super().__init__(application=app, title=APP_NAME)
@@ -89,6 +134,20 @@ class MainWindow(Adw.ApplicationWindow):
         self._log_lines = 0
         self._setup_dialog = None
         self._settings_dialog = None
+
+        # conversa
+        self.chat = ChatClient()
+        self._chat_seen: set[int] = set()
+        self._chat_last_id = 0
+        self._chat_stop = threading.Event()
+        self._chat_thread: threading.Thread | None = None
+        self._chat_attachment: dict | None = None
+        self._chat_sending = False
+        self._chat_ready = False
+        self._chat_relay_state = ""  # "", "offline", "outdated", "error"
+        self._chat_endpoint = None
+        self._chat_image_queue: queue.Queue = queue.Queue()
+        self._chat_image_thread: threading.Thread | None = None
 
         self.manager = AgentManager(
             on_state=lambda state: GLib.idle_add(self._on_state, state),
@@ -110,6 +169,7 @@ class MainWindow(Adw.ApplicationWindow):
         GLib.timeout_add_seconds(8, self._first_update_check)
         GLib.timeout_add_seconds(6 * 60 * 60, self._periodic_update_check)
         self.connect("close-request", self._on_close_requested)
+        self._start_chat_poll()
 
     # ------------------------------------------------------------ montagem
     def _build(self) -> None:
@@ -163,8 +223,10 @@ class MainWindow(Adw.ApplicationWindow):
 
         self.btn_connect = sf_button("Conectar", "play.fill", WHITE)
         self.btn_connect.add_css_class("suggested-action")
+        self.btn_connect.add_css_class("compact-button")
         self.btn_connect.connect("clicked", lambda _b: self._connect())
         self.btn_disconnect = sf_button("Desconectar", "stop.fill", NEUTRAL)
+        self.btn_disconnect.add_css_class("compact-button")
         self.btn_disconnect.connect("clicked", lambda _b: self._disconnect())
         actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         actions.append(self.btn_connect)
@@ -177,6 +239,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.agent_row = Adw.ActionRow(title="Agente", subtitle="—")
         group.add(self.agent_row)
         page.add(group)
+
+        page.add(self._build_chat_group())
 
         mode_group = Adw.PreferencesGroup(
             title="Modo do agente",
@@ -245,6 +309,435 @@ class MainWindow(Adw.ApplicationWindow):
         page.add(activity_group)
         return page
 
+    # ------------------------------------------------------------ conversa
+    def _build_chat_group(self) -> Adw.PreferencesGroup:
+        group = Adw.PreferencesGroup(title="Conversa", description=CHAT_HINT)
+
+        self.chat_status = Gtk.Label(label="", xalign=0, wrap=True)
+        self.chat_status.add_css_class("dim-label")
+        self.chat_status.set_margin_start(12)
+        self.chat_status.set_margin_end(12)
+        self.chat_status.set_visible(False)
+        group.add(self.chat_status)
+
+        self.chat_messages = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.chat_messages.set_margin_top(8)
+        self.chat_messages.set_margin_bottom(8)
+        self.chat_messages.set_margin_start(12)
+        self.chat_messages.set_margin_end(12)
+
+        self.chat_empty = Gtk.Label(
+            label="Nenhuma mensagem ainda...", xalign=0.5, wrap=True
+        )
+        self.chat_empty.add_css_class("dim-label")
+        self.chat_empty.set_margin_top(24)
+        self.chat_empty.set_margin_bottom(24)
+        self.chat_messages.append(self.chat_empty)
+
+        self.chat_scroll = Gtk.ScrolledWindow(hexpand=True)
+        self.chat_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.chat_scroll.set_min_content_height(CHAT_LIST_MIN_HEIGHT)
+        self.chat_scroll.set_child(self.chat_messages)
+        chat_frame = Gtk.Frame()
+        chat_frame.set_child(self.chat_scroll)
+        chat_frame.set_margin_top(6)
+        group.add(chat_frame)
+
+        composer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        composer.set_margin_top(6)
+        composer.set_margin_start(12)
+        composer.set_margin_end(12)
+
+        self.chat_attach_btn = Gtk.Button()
+        self.chat_attach_btn.set_child(sf_icon("photo", 16, NEUTRAL))
+        self.chat_attach_btn.add_css_class("flat")
+        self.chat_attach_btn.set_tooltip_text("Anexar imagem")
+        self.chat_attach_btn.connect("clicked", self._pick_chat_image)
+        composer.append(self.chat_attach_btn)
+
+        self.chat_entry = Gtk.Entry(
+            placeholder_text="Escreva para a IA...", hexpand=True
+        )
+        self.chat_entry.connect("activate", lambda _e: self._send_chat())
+        composer.append(self.chat_entry)
+
+        self.chat_send_btn = Gtk.Button()
+        self.chat_send_btn.set_child(sf_icon("paperplane.fill", 16, WHITE))
+        self.chat_send_btn.add_css_class("suggested-action")
+        self.chat_send_btn.set_tooltip_text("Enviar")
+        self.chat_send_btn.connect("clicked", lambda _b: self._send_chat())
+        composer.append(self.chat_send_btn)
+        group.add(composer)
+
+        self.chat_attachment_row = Gtk.Box(
+            orientation=Gtk.Orientation.HORIZONTAL, spacing=8
+        )
+        self.chat_attachment_row.set_margin_top(2)
+        self.chat_attachment_row.set_margin_start(12)
+        self.chat_attachment_row.set_margin_end(12)
+        self.chat_attachment_row.set_visible(False)
+
+        self.chat_attachment_thumb = Gtk.Image()
+        self.chat_attachment_thumb.set_pixel_size(40)
+        self.chat_attachment_row.append(self.chat_attachment_thumb)
+
+        self.chat_attachment_label = Gtk.Label(
+            label="", xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE
+        )
+        self.chat_attachment_label.set_hexpand(True)
+        self.chat_attachment_row.append(self.chat_attachment_label)
+
+        remove_btn = Gtk.Button()
+        remove_btn.set_child(sf_icon("xmark", 14, NEUTRAL))
+        remove_btn.add_css_class("flat")
+        remove_btn.set_tooltip_text("Remover anexo")
+        remove_btn.connect("clicked", lambda _b: self._clear_chat_attachment())
+        self.chat_attachment_row.append(remove_btn)
+
+        self.chat_attachment_note = Gtk.Label(
+            label=CHAT_HINT, xalign=0, wrap=True
+        )
+        self.chat_attachment_note.add_css_class("dim-label")
+        self.chat_attachment_note.set_margin_start(12)
+        self.chat_attachment_note.set_margin_end(12)
+        self.chat_attachment_note.set_visible(False)
+
+        attachment_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        attachment_box.append(self.chat_attachment_row)
+        attachment_box.append(self.chat_attachment_note)
+        attachment_box.set_margin_bottom(8)
+        group.add(attachment_box)
+
+        return group
+
+    def _reset_chat(self) -> None:
+        self._chat_seen.clear()
+        self._chat_last_id = 0
+        self._chat_ready = False
+        self._chat_relay_state = ""
+        child = self.chat_messages.get_first_child()
+        while child is not None:
+            nxt = child.get_next_sibling()
+            if child is not self.chat_empty:
+                self.chat_messages.remove(child)
+            child = nxt
+        self.chat_empty.set_visible(True)
+        self._clear_chat_attachment()
+        self._chat_set_status(None)
+
+    def _sync_chat_visibility(self) -> None:
+        cfg = config.read_config()
+        endpoint = (cfg["server"], cfg["token"])
+        if endpoint == self._chat_endpoint:
+            return
+        self._chat_endpoint = endpoint
+        # servidor/token mudou: recomeça o histórico do zero
+        self._reset_chat()
+        if not cfg["server"] or not cfg["token"]:
+            self.chat_status.set_text("Configure o relay para conversar.")
+            self.chat_status.set_visible(True)
+
+    def _chat_set_status(self, exc: ChatError | None, outdated: bool = False) -> bool:
+        if self._chat_stop.is_set():
+            return False
+        if exc is None and not outdated:
+            self.chat_status.set_visible(False)
+            self.chat_status.set_text("")
+            return False
+        if outdated:
+            self._chat_relay_state = "outdated"
+            self.chat_status.set_text(CHAT_OUTDATED)
+        else:
+            status = getattr(exc, "status", None)
+            if status in (404, 405, 501):
+                self._chat_relay_state = "outdated"
+                self.chat_status.set_text(CHAT_OUTDATED)
+            elif status in (401, 403):
+                self._chat_relay_state = "error"
+                self.chat_status.set_text(
+                    "O relay recusou o token da conversa. Confira o token nas configurações."
+                )
+            else:
+                self._chat_relay_state = "offline"
+                self.chat_status.set_text("Relay fora do ar — a conversa volta quando ele responder.")
+        self.chat_status.set_visible(True)
+        return False
+
+    def _start_chat_poll(self) -> None:
+        if self._chat_thread is not None:
+            return
+        self._chat_stop.clear()
+        self._chat_thread = threading.Thread(target=self._chat_poll_loop, daemon=True)
+        self._chat_thread.start()
+
+    def _chat_poll_loop(self) -> None:
+        while not self._chat_stop.is_set():
+            cfg = config.read_config()
+            if not cfg["server"] or not cfg["token"]:
+                self._chat_stop.wait(3)
+                continue
+            try:
+                payload = self.chat.poll(self._chat_last_id)
+            except ChatError as exc:
+                if self._chat_stop.is_set():
+                    break
+                GLib.idle_add(self._chat_set_status, exc)
+                if getattr(exc, "status", None) in (404, 405, 501):
+                    delay = 20.0  # relay antigo: não martela o servidor
+                elif getattr(exc, "status", None) in (401, 403):
+                    delay = 15.0
+                else:
+                    delay = 8.0
+                self._chat_stop.wait(delay)
+                continue
+            except Exception:  # noqa: BLE001 - rede inesperada
+                if self._chat_stop.is_set():
+                    break
+                GLib.idle_add(self._chat_set_status, ChatError("conversa indisponível"))
+                self._chat_stop.wait(8)
+                continue
+            GLib.idle_add(self._chat_on_payload, payload)
+            self._chat_stop.wait(CHAT_POLL_MS / 1000.0)
+
+    def _chat_on_payload(self, payload: dict) -> bool:
+        if self._chat_stop.is_set():
+            return False
+        messages = payload.get("messages") or []
+        last_id = payload.get("lastId")
+        first = not self._chat_ready
+        self._chat_ready = True
+        self._chat_set_status(None)
+
+        new_ai = False
+        for message in messages:
+            if not isinstance(message, dict):
+                continue
+            try:
+                message_id = int(message.get("id"))
+            except (TypeError, ValueError):
+                continue
+            if message_id in self._chat_seen:
+                continue
+            self._chat_seen.add(message_id)
+            self._chat_add_message(message)
+            if message.get("from") == "ai" and not first:
+                new_ai = True
+            self._chat_last_id = max(self._chat_last_id, message_id)
+
+        try:
+            if last_id is not None:
+                self._chat_last_id = max(self._chat_last_id, int(last_id))
+        except (TypeError, ValueError):
+            pass
+
+        if new_ai:
+            self._toast("Nova mensagem da IA.")
+        return False
+
+    def _chat_add_message(
+        self, message: dict, pixbuf=None
+    ) -> None:
+        is_ai = message.get("from") == "ai"
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        card.add_css_class("card")
+        card.add_css_class("chat-card")
+        card.set_margin_top(2)
+        card.set_margin_bottom(2)
+
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        who = Gtk.Label(label="IA" if is_ai else "Você", xalign=0)
+        who.add_css_class("heading")
+        when = Gtk.Label(label=format_clock(message.get("ts")), xalign=1, hexpand=True)
+        when.add_css_class("dim-label")
+        header.append(who)
+        header.append(when)
+        card.append(header)
+
+        text = str(message.get("text") or "").strip()
+        if text:
+            body = Gtk.Label(label=text, xalign=0, wrap=True, selectable=True)
+            body.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+            card.append(body)
+
+        if message.get("kind") == "image":
+            image = Gtk.Image()
+            image.set_halign(Gtk.Align.START)
+            placeholder = Gtk.Label(label="carregando imagem...", xalign=0)
+            placeholder.add_css_class("dim-label")
+            card.append(image)
+            card.append(placeholder)
+            message_id = message.get("id")
+            if pixbuf is not None:
+                image.set_from_pixbuf(scale_pixbuf(pixbuf, CHAT_THUMB_MAX))
+                image.set_visible(True)
+                placeholder.set_visible(False)
+            else:
+                image.set_visible(False)
+                self._chat_load_image(message_id, image, placeholder)
+        elif message.get("kind") != "text" and not text:
+            fallback = Gtk.Label(label="(mensagem vazia)", xalign=0)
+            fallback.add_css_class("dim-label")
+            card.append(fallback)
+
+        self.chat_empty.set_visible(False)
+        self.chat_messages.append(card)
+        GLib.idle_add(self._chat_scroll_to_end)
+        return
+
+    def _chat_load_image(self, message_id, image: Gtk.Image, placeholder: Gtk.Label) -> None:
+        if message_id is None:
+            placeholder.set_text("imagem indisponível")
+            return
+        self._chat_image_queue.put((int(message_id), image, placeholder))
+        if self._chat_image_thread is None:
+            self._chat_image_thread = threading.Thread(
+                target=self._chat_image_worker, daemon=True
+            )
+            self._chat_image_thread.start()
+
+    def _chat_image_worker(self) -> None:
+        # uma thread só para todas as imagens: histórico grande não abre 50 conexões
+        while not self._chat_stop.is_set():
+            try:
+                message_id, image, placeholder = self._chat_image_queue.get(timeout=0.5)
+            except queue.Empty:
+                continue
+            try:
+                data = self.chat.fetch_image(message_id)
+            except Exception:  # noqa: BLE001
+                data = None
+            GLib.idle_add(self._chat_show_image, image, placeholder, data)
+
+    def _chat_show_image(self, image: Gtk.Image, placeholder: Gtk.Label, data) -> bool:
+        if self._chat_stop.is_set():
+            return False
+        pixbuf = pixbuf_from_bytes(data) if data else None
+        if pixbuf is None:
+            placeholder.set_text("imagem indisponível")
+            placeholder.set_visible(True)
+            image.set_visible(False)
+            return False
+        image.set_from_pixbuf(scale_pixbuf(pixbuf, CHAT_THUMB_MAX))
+        image.set_visible(True)
+        placeholder.set_visible(False)
+        self._chat_scroll_to_end()
+        return False
+
+    def _chat_scroll_to_end(self) -> bool:
+        adjustment = self.chat_scroll.get_vadjustment()
+        if adjustment is not None:
+            adjustment.set_value(max(0.0, adjustment.get_upper() - adjustment.get_page_size()))
+        return False
+
+    def _pick_chat_image(self, _button=None) -> None:
+        dialog = Gtk.FileDialog(title="Escolher imagem")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        image_filter = Gtk.FileFilter()
+        image_filter.set_name("Imagens")
+        image_filter.add_mime_type("image/*")
+        image_filter.add_pixbuf_formats()
+        filters.append(image_filter)
+        dialog.set_filters(filters)
+        dialog.set_default_filter(image_filter)
+        dialog.open(self, None, self._on_chat_image_chosen)
+
+    def _on_chat_image_chosen(self, dialog: Gtk.FileDialog, result) -> None:
+        try:
+            file = dialog.open_finish(result)
+        except GLib.Error:
+            return  # usuário cancelou
+        if file is None:
+            return
+        path = file.get_path()
+        if not path:
+            self._toast("Escolha uma imagem do disco.")
+            return
+        self._toast("Preparando a imagem...")
+
+        def done(result):
+            if isinstance(result, Exception):
+                self._toast("Imagem inválida: " + str(result))
+                return False
+            self._set_chat_attachment(result)
+            return False
+
+        self._run(lambda: encode_image(path), done)
+
+    def _set_chat_attachment(self, attachment: dict) -> None:
+        self._chat_attachment = attachment
+        pixbuf = attachment.get("pixbuf")
+        if pixbuf is not None:
+            self.chat_attachment_thumb.set_from_pixbuf(scale_pixbuf(pixbuf, 40))
+        self.chat_attachment_label.set_text(attachment.get("name") or "imagem.jpg")
+        self.chat_attachment_row.set_visible(True)
+        self.chat_attachment_note.set_visible(True)
+
+    def _clear_chat_attachment(self) -> None:
+        self._chat_attachment = None
+        self.chat_attachment_row.set_visible(False)
+        self.chat_attachment_note.set_visible(False)
+        self.chat_attachment_label.set_text("")
+
+    def _send_chat(self) -> None:
+        if self._chat_sending:
+            return
+        cfg = config.read_config()
+        if not cfg["server"] or not cfg["token"]:
+            self._toast("Configure o relay para conversar.")
+            self._open_setup("existing")
+            return
+        text = self.chat_entry.get_text().strip()
+        attachment = self._chat_attachment
+        if not text and not attachment:
+            return
+
+        payload_image = None
+        if attachment:
+            payload_image = {
+                "mime": attachment.get("mime"),
+                "name": attachment.get("name"),
+                "data": attachment.get("data"),
+            }
+        pixbuf = attachment.get("pixbuf") if attachment else None
+
+        self._chat_sending = True
+        self.chat_send_btn.set_sensitive(False)
+
+        def work():
+            return self.chat.send(text, payload_image)
+
+        def done(result):
+            self._chat_sending = False
+            self.chat_send_btn.set_sensitive(True)
+            if isinstance(result, Exception):
+                if getattr(result, "status", None) in (404, 405, 501):
+                    self._chat_set_status(None, outdated=True)
+                self._toast("Não consegui enviar: " + str(result))
+                return False
+            self.chat_entry.set_text("")
+            self._clear_chat_attachment()
+            if isinstance(result, dict) and result.get("id") is not None:
+                try:
+                    message_id = int(result["id"])
+                except (TypeError, ValueError):
+                    message_id = None
+                if message_id is not None:
+                    self._chat_seen.add(message_id)
+                    self._chat_last_id = max(self._chat_last_id, message_id)
+                self._chat_add_message(result, pixbuf=pixbuf)
+            self._toast("Mensagem enviada.")
+            return False
+
+        self._run(work, done)
+
+    def dispose(self) -> None:
+        self._chat_stop.set()
+        for thread in (self._chat_thread, self._chat_image_thread):
+            if thread is not None and thread.is_alive():
+                thread.join(timeout=1.5)
+        self._chat_thread = None
+        self._chat_image_thread = None
+
     def _build_setup_page(self) -> Gtk.Widget:
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, halign=Gtk.Align.CENTER)
         page.set_valign(Gtk.Align.CENTER)
@@ -282,6 +775,7 @@ class MainWindow(Adw.ApplicationWindow):
         cfg = config.read_config()
         self.stack.set_visible_child_name("main" if cfg["server"] and cfg["token"] else "setup")
         self._update_header_subtitle(self.manager.state())
+        self._sync_chat_visibility()
 
     def _update_header_subtitle(self, state: dict) -> None:
         status = state.get("status", "stopped")

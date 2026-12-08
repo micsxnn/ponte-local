@@ -41,8 +41,9 @@ PONTE_HOME=/tmp/ponte-teste python3 app.py
 python3 -m unittest discover -s tests -v
 ```
 
-Os testes cobrem a config (modo, token, versões) e o parser do agente
-(inclusive a aprovação s/N do modo supervisionado).
+Os testes cobrem a config (modo, token, versões), o parser do agente
+(inclusive a aprovação s/N do modo supervisionado) e o cliente de conversa
+(texto, imagem e polling).
 
 ## Build do AppImage
 
@@ -77,7 +78,12 @@ PYINSTALLER=/caminho/para/pyinstaller ./build-appimage.sh
 | **Supervisionado** | `run=true, auto=false` — cada comando abre uma janela de aprovação |
 | **Autônomo** | `run=true, auto=true` — executa direto, com a trava anticatástrofe |
 | **Deus** | `godMode=true` — como autônomo, sem confirmação (com aviso) |
+| **Conversa** | texto + imagens ao vivo com a IA; ela responde pelo mesmo canal |
 | **Atualizar** | baixa `latest-linux.yml` da última release do GitHub, confere o SHA-512 e substitui o AppImage |
+
+A conversa precisa das rotas novas do relay (`/api/ponte/chat*` e o
+`ponte-store.ts` atualizado). Num relay antigo o app mostra "Atualize o relay
+para usar a conversa" e o restante continua funcionando.
 
 O app e o CLI compartilham:
 
@@ -99,17 +105,20 @@ para uma versão maior, o app não faz downgrade.
 - `Adw.AlertDialog` para aprovação de comando e confirmações
 - `Adw.PreferencesDialog` para configurações
 - `Adw.Banner` para atualização disponível
+- **Conversa:** `Gtk.Entry` + `Gtk.FileDialog` + `Gtk.Image` para texto e
+  imagens; polling de 1,5 s no `/api/ponte/chat`
 - Ícones SF Symbols renderizados a partir de SVG (ver
   `resources/icons/README.md`)
 
-A aparência segue o tema claro/escuro do sistema; não há CSS customizado.
+A aparência segue o tema claro/escuro do sistema. O único CSS customizado é
+o `.compact-button` (padding/altura menor dos botões Conectar/Desconectar).
 
 ## Release
 
 O AppImage e o `latest-linux.yml` são anexados à release do GitHub. O app
 consulta a última release; o formato do feed é compatível com o antigo
 electron-updater, então quem estava na 1.0.0 (Electron) também consegue
-atualizar para a 2.0.0 nativa.
+atualizar para a 2.0.0+ nativa (a versão atual é 2.1.0).
 
 Windows (NSIS ou MSI) é o próximo alvo; a interface é portável, mas o
 empacotamento GTK/Python no Windows ainda precisa ser feito.
