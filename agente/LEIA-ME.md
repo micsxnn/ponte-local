@@ -1,89 +1,89 @@
-# Ponte Local — Agente
+# Ponte Local — Agent
 
-Este agente conecta o seu computador à "Ponte": um canal pelo qual eu (a IA da
-nossa conversa) consigo ver e organizar os seus arquivos **de dentro da minha
-VM**, sem você precisar copiar nada manualmente.
+This agent connects your computer to the "Bridge": a channel through which I (the AI in
+our conversation) can see and organize your files **from inside my VM**, without you
+having to copy anything manually.
 
-## Como funciona
+## How it works
 
-1. O agente roda no seu PC e pergunta ao relay (uma vez a cada 1,5 s):
-   "tem comando novo?"
-2. Quando eu mando um comando, o agente executa **localmente no seu disco**.
-3. O resultado (listagens, caminhos, confirmações) volta pela ponte.
-   **Nada sai do seu PC por conta própria** — o CONTEÚDO de um arquivo só
-   trafega (em base64) quando VOCÊ pede (`pegar`/read_binary), sob demanda.
+1. The agent runs on your PC and asks the relay (once every 1.5 s):
+   "any new command?"
+2. When I send a command, the agent executes it **locally on your disk**.
+3. The result (listings, paths, confirmations) comes back through the bridge.
+   **Nothing leaves your PC on its own** — the CONTENT of a file only
+   travels (in base64) when YOU ask for it (`pegar`/read_binary), on demand.
 
-## Requisitos
+## Requirements
 
-- **Windows 10/11** ou **Linux** com Node.js 18+:
+- **Windows 10/11** or **Linux** with Node.js 18+:
   - Linux (Arch/CachyOS): `sudo pacman -S --needed nodejs`
-  - Windows: `winget install OpenJS.NodeJS.LTS` (ou instalador do nodejs.org)
-  - Windows: instalou o Node agora? **Feche e reabra o PowerShell** antes de rodar o agente — só janelas novas enxergam o `node` no PATH
-- **Só se quiser print da tela** (`screenshot` / `screenshot_window`): o resto
-  do agente não precisa de nada além do Node, mas a captura usa uma
-  ferramenta que a distro já traz.
-  - **Windows:** nada a instalar (PowerShell + System.Drawing são nativos)
+  - Windows: `winget install OpenJS.NodeJS.LTS` (or the installer from nodejs.org)
+  - Windows: just installed Node? **Close and reopen PowerShell** before running the agent — only new windows see `node` in the PATH
+- **Only if you want a screenshot** (`screenshot` / `screenshot_window`): the rest
+  of the agent needs nothing beyond Node, but capturing uses a
+  tool that the distro already ships.
+  - **Windows:** nothing to install (PowerShell + System.Drawing are native)
   - **Linux X11:** `sudo pacman -S --needed imagemagick xdotool`
-    (ou `scrot`, ou `maim`)
+    (or `scrot`, or `maim`)
   - **Linux Wayland/KDE:** `sudo pacman -S --needed spectacle`
     (Hyprland: `hyprshot` · GNOME: `gnome-screenshot`)
   - **Termux:** `pkg install termux-api`
-  - No Wayland a janela em foco é capturada (o compositor não expõe as
-    janelas de forma genérica) — no X11 e no Windows a janela pedida sai exata
-- **Só se quiser que a IA digite no seu teclado** (`keyboard_type`,
-  `keyboard_key`): também precisa de uma ferramenta do sistema.
-  - **Windows:** nada a instalar (PowerShell + SendInput são nativos)
-  - **Linux Wayland:** `sudo pacman -S --needed ydotool`, depois
-    `sudo usermod -aG input $USER` (relogue)
+  - On Wayland the focused window is captured (the compositor does not expose
+    windows generically) — on X11 and Windows the requested window comes out exactly
+- **Only if you want the AI to type on your keyboard** (`keyboard_type`,
+  `keyboard_key`): it also needs a system tool.
+  - **Windows:** nothing to install (PowerShell + SendInput are native)
+  - **Linux Wayland:** `sudo pacman -S --needed ydotool`, then
+    `sudo usermod -aG input $USER` (log back in)
   - **Linux X11:** `sudo pacman -S --needed xdotool`
   - **macOS:** `brew install cliclick`
-  - O texto digitado passa pela mesma trava anticatástrofe: `rm -rf /`
-    digitado num terminal é recusado do mesmo jeito que executado.
-- **Só se quiser que a IA mexa no seu mouse** (`mouse_move`, `mouse_click`,
-  `mouse_scroll`, `mouse_drag`): também precisa de uma ferramenta do sistema.
-  - **Windows:** nada a instalar (PowerShell + user32 são nativos)
+  - Typed text goes through the same anti-catastrophe lock: `rm -rf /`
+    typed into a terminal is refused just like when executed.
+- **Only if you want the AI to move your mouse** (`mouse_move`, `mouse_click`,
+  `mouse_scroll`, `mouse_drag`): it also needs a system tool.
+  - **Windows:** nothing to install (PowerShell + user32 are native)
   - **Linux X11:** `sudo pacman -S --needed xdotool`
-  - **Linux Wayland:** `sudo pacman -S --needed ydotool`, depois
-    `sudo usermod -aG input $USER` (relogue) e
+  - **Linux Wayland:** `sudo pacman -S --needed ydotool`, then
+    `sudo usermod -aG input $USER` (log back in) and
     `systemctl --user enable --now ydotool`
-    (o `xdotool` no Wayland mexe só no cursor do XWayland — não funciona)
+    (`xdotool` on Wayland only moves the XWayland cursor — it does not work)
   - **Termux:** `pkg install termux-api`
   - **macOS:** `brew install cliclick`
-  - Um clique pode apertar botões destrutivos na tela — a IA lê a tela
-    antes de clicar e te pergunta quando o alvo for sério.
+  - A click can press destructive buttons on screen — the AI reads the screen
+    before clicking and asks you when the target is serious.
 
-## Como rodar (primeira vez)
+## How to run (first time)
 
-### Opção A — `npx` (recomendada, não instala nada)
+### Option A — `npx` (recommended, installs nothing)
 
-> **Este `npx` é o seu (do usuário).** A IA que opera na VM usa
-> `npx ponte-local skill` (ou `npx ponte-local acoes`) — um comando só de
-> leitura, que não sobe nada no seu PC. O seu é o `start`, que sobe o
-> agente com a trava anticatástrofe ativa.
+> **This `npx` is yours (the user's).** The AI operating in the VM uses
+> `npx ponte-local skill` (or `npx ponte-local acoes`) — a read-only
+> command, which starts nothing on your PC. Yours is `start`, which starts
+> the agent with the anti-catastrophe lock active.
 
-Abra o terminal (Linux) ou o PowerShell (Windows) e cole o comando que te
-passaram no chat — ele já vem com a URL e o token preenchidos:
+Open the terminal (Linux) or PowerShell (Windows) and paste the command you were
+given in the chat — it already comes with the URL and token filled in:
 
 ```bash
 npx ponte-local start --server https://SEU-LINK-DE-PREVIEW --token SEU_TOKEN --save
 ```
 
-Na primeira vez o `npx` baixa o pacote e roda. O `--save` grava a config, e
-das próximas vezes é só:
+The first time, `npx` downloads the package and runs it. `--save` records the config, and
+from then on it is just:
 
 ```bash
 npx ponte-local start
 ```
 
-A config fica em `~/ponte-agent/ponte.config.json` (permissão 0600 — só você
-lê). Defina `PONTE_HOME` se quiser mudar essa pasta.
+The config lives in `~/ponte-agent/ponte.config.json` (permission 0600 — only you
+can read it). Set `PONTE_HOME` if you want to change that folder.
 
-> O `npx` precisa de internet na primeira vez (baixa o pacote) e o Node 18+.
+> `npx` needs internet the first time (it downloads the package) and Node 18+.
 
-### Opção B — manual (sem `npx`)
+### Option B — manual (without `npx`)
 
-1. Abra o terminal na pasta onde está este arquivo (no Windows, PowerShell).
-2. Rode o comando que te passei no chat:
+1. Open the terminal in the folder where this file is (on Windows, PowerShell).
+2. Run the command I gave you in the chat:
 
    **Linux:**
 
@@ -97,149 +97,148 @@ lê). Defina `PONTE_HOME` se quiser mudar essa pasta.
    node agent.js --server https://SEU-LINK-DE-PREVIEW --token SEU_TOKEN --save
    ```
 
-   O `--save` grava a configuração, então das próximas vezes é só rodar:
+   `--save` records the configuration, so from then on it is just:
 
    ```bash
    node agent.js
    ```
 
-3. Deixe a janela aberta. Quando o agente conectar, o banner dele mostra modo,
-   escopo e proteções — e do lado da IA o status já responde `connected:true`.
-   (O painel do relay, quando existe, é só um visor mínimo — specs da máquina
-   e luz de conexão; nada da instalação depende dele.)
+3. Leave the window open. When the agent connects, its banner shows mode,
+   scope, and protections — and on the AI's side the status already answers `connected:true`.
+   (The relay panel, when it exists, is just a minimal viewer — machine specs
+   and connection light; nothing about the installation depends on it.)
 
-Para encerrar: `Ctrl+C` (se houver tarefa em andamento, o relatório é gerado
-antes de sair — nada se perde). Para religar: `npx ponte-local start`.
+To stop: `Ctrl+C` (if a task is in progress, the report is generated
+before exiting — nothing is lost). To start again: `npx ponte-local start`.
 
-**No Windows**, depois da primeira configuração, prefira o `rodar.bat` (duplo
-clique) — veja a seção abaixo. Ele resolve um problema clássico do console
-do Windows que congelava o agente.
+**On Windows**, after the first setup, prefer `rodar.bat` (double
+click) — see the section below. It fixes a classic Windows console
+problem that used to freeze the agent.
 
-## Uma ponte, várias máquinas — cada uma com seu token
+## One bridge, several machines — each with its own token
 
-Se mais de um computador seu conecta na mesma ponte (ex.: um notebook Linux e
-um PC com Windows), **cada máquina recebe o SEU token** — a IA entrega um
-diferente no chat privado na instalação de cada uma. O token define a "lane"
-do relay: a fila de comandos da sua máquina é independente da fila das
-outras, e um comando destinado a uma máquina **nunca executa na outra**.
+If more than one of your computers connects to the same bridge (e.g. a Linux notebook and
+a Windows PC), **each machine gets ITS OWN token** — the AI delivers a
+different one in the private chat when installing each one. The token defines the "lane"
+of the relay: your machine's command queue is independent of the
+others' queues, and a command intended for one machine **never runs on another**.
 
-Precisou trocar o token de uma máquina (migração, rotação)? Duas formas,
-as duas com o agente religando sozinho na sequência:
+Need to change a machine's token (migration, rotation)? Two ways,
+both with the agent restarting on its own right after:
 
-- religar com o token novo: `npx ponte-local start --token NOVO_TOKEN --save`
-- ou editar `ponte.config.json` (campo `"token"`) e religar o agente.
+- restart with the new token: `npx ponte-local start --token NOVO_TOKEN --save`
+- or edit `ponte.config.json` (the `"token"` field) and restart the agent.
 
-No Windows o dia a dia continua sendo pelo `rodar.bat` — a troca de token é
-um comando no PowerShell, uma vez só.
+On Windows, day-to-day use is still through `rodar.bat` — changing the token is
+a command in PowerShell, once only.
 
-## Windows sem congelamentos (rodar.bat + watchdog.bat)
+## Windows without freezing (rodar.bat + watchdog.bat)
 
-**O problema:** o console do Windows tem o "Modo de Edição Rápida" (QuickEdit).
-Um clique dentro da janela entra em modo de seleção e **congela a saída do
-node — o agente para de responder com a janela parecendo normal** até você
-apertar Enter ou clicar de novo. Foi a causa provável dos congelamentos com
-janela aberta.
+**The problem:** the Windows console has "QuickEdit Mode". A click
+inside the window enters selection mode and **freezes node's output — the agent stops responding while the window looks normal** until you
+press Enter or click again. It was the likely cause of freezes with
+the window open.
 
-**A solução pronta (dois arquivos na pasta do agente):**
+**The ready-made solution (two files in the agent folder):**
 
-- **`rodar.bat`** (duplo clique) — é o jeito certo de rodar no Windows:
-  - desliga o QuickEdit para consoles novos (`reg add HKCU\Console ... QuickEdit = 0`);
-  - manda TODA a saída do agente para `ponte-agent.log` em vez do console —
-    com o node sem escrever no console, clique nenhum tem efeito sobre ele;
-  - a janela pode ficar minimizada; para encerrar, feche-a.
-  - Na primeira vez ele avisa: a configuração (`--server`/`--token`/`--save`)
-    continua sendo um comando no PowerShell, uma vez só.
-- **`watchdog.bat`** (deixe aberto, pode minimizar) — a cada 30 s confere se
-  existe um `node agent.js` rodando; se não tem, religa sozinho o `rodar.bat`.
-  Contra agente morto. (Contra congelamento, a proteção é o log em arquivo
-  do `rodar.bat` — o watchdog não precisa detectar trava.)
+- **`rodar.bat`** (double click) — the right way to run on Windows:
+  - turns off QuickEdit for new consoles (`reg add HKCU\Console ... QuickEdit = 0`);
+  - sends ALL agent output to `ponte-agent.log` instead of the console —
+    with node not writing to the console, no click has any effect on it;
+  - the window can stay minimized; to stop, close it.
+  - The first time it warns you: the configuration (`--server`/`--token`/`--save`)
+    is still a command in PowerShell, once only.
+- **`watchdog.bat`** (leave it open, you can minimize it) — every 30 s it checks whether
+  a `node agent.js` is running; if there is none, it restarts `rodar.bat` on its own.
+  Against a dead agent. (Against freezing, the protection is the file log
+  from `rodar.bat` — the watchdog does not need to detect a hang.)
 
-Se você prefere o PowerShell puro: sem `rodar.bat`, desligue o QuickEdit à mão
-(Propriedades do console → desmarcar "Modo de Edição Rápida"), ou rode
-`reg add HKCU\Console /v QuickEdit /t REG_DWORD /d 0 /f` e reabra o console.
-No Windows Terminal o problema não existe (não há QuickEdit).
+If you prefer plain PowerShell: without `rodar.bat`, turn off QuickEdit by hand
+(console Properties → uncheck "QuickEdit Mode"), or run
+`reg add HKCU\Console /v QuickEdit /t REG_DWORD /d 0 /f` and reopen the console.
+In Windows Terminal the problem does not exist (there is no QuickEdit).
 
-## O que o agente PODE fazer (lista fixa — nada além disso)
+## What the agent CAN do (fixed list — nothing beyond this)
 
-| Ação             | O que faz                                                          |
+| Action             | What it does                                                       |
 | ---------------- | ------------------------------------------------------------------ |
-| `ping`           | Identifica a máquina (usuário, CPU, RAM, home, modo ativo)          |
-| `list`           | Lista o conteúdo de uma pasta                                       |
-| `tree`           | Visão em árvore de pastas (até 4 níveis)                            |
-| `file_info`      | Diz o tipo REAL do arquivo (png, pdf, exe, mp4, zip…) pelo conteúdo + encoding se for texto |
-| `read_text`      | Lê texto de arquivos de QUALQUER tamanho, em pedaços (siga `proximoOffset`); detecta utf-8, cp1252, utf-16 e latin1 |
-| `write_text`     | Cria/sobrescreve arquivos de texto (antigo vai pra lixeira)         |
-| `read_binary`    | Lê binário em base64 por pedaços — arquivo de qualquer tamanho      |
-| `write_binary`   | Recebe arquivo binário (até 8 MB) da ponte                          |
-| `search`         | Busca por nome ou por conteúdo em toda a home                       |
-| `mkdir`          | Cria pastas                                                         |
-| `move`/`rename`  | Move/renomeia arquivos e pastas                                     |
-| `delete`         | Manda para a **lixeira do agente** (nunca apaga de verdade)         |
-| `restore`        | Restaura item da lixeira                                            |
-| `organize_plan`  | Gera um plano de organização por tipo de arquivo                    |
-| `apply_plan`     | Executa o plano (com desfazer)                                      |
-| `duplicates`     | Acha arquivos duplicados por tamanho + hash                         |
-| `disk_usage`     | Mostra as pastas que mais ocupam espaço                             |
-| `undo_last`      | Desfaz a última ação reversível                                     |
-| `free_space`     | Mostra espaço livre em disco                                        |
-| `mouse_position` | Onde está o cursor agora (x, y) e o tamanho da tela |
-| `mouse_move`     | Move o cursor para uma posição (sem clicar) |
-| `mouse_click`    | Clica em uma posição — botão esquerdo, direito ou meio, simples ou duplo |
-| `mouse_scroll`   | Rola a página para cima, baixo, esquerda ou direita |
-| `mouse_drag`     | Arrasta de uma posição até outra |
-| `keyboard_type`  | Digita texto no seu teclado (o texto passa pela trava anticatástrofe) |
-| `keyboard_key`   | Dispara uma tecla ou atalho (enter, backspace, ctrl+c...). Colar e TAB são bloqueados |
-| `screenshot`     | Tira print da tela inteira e devolve a imagem em base64 (`format:"jpg"` deixa bem menor) |
-| `screenshot_window` | Tira print de UMA janela (a que está em foco, ou a que casar com `window_title`/`window_class`/`window_id`) |
-| `run_command`    | Executa um comando de shell. Depende do modo (veja abaixo): **supervisionado** pede `s/N` no terminal; **autônomo** executa direto, exceto padrões catastróficos |
-| `god_mode`       | Liga/desliga o modo deus (a IA pergunta aqui no chat e você aceita). Desligar devolve o agente ao modo anterior |
-| `skill_update`   | Força a atualização do pacote da skill (spec, variante da máquina, manual e recursos novos). O agente já faz isso sozinho, no boot e a cada 60 s |
-| `task_done`      | Fecha a tarefa: o agente grava `relatorio-ponte.txt` com o que foi feito (resumo que a IA envia) e abre na sua tela (a IA manda quando conclui) |
+| `ping`           | Identifies the machine (user, CPU, RAM, home, active mode)          |
+| `list`           | Lists the contents of a folder                                      |
+| `tree`           | Tree view of folders (up to 4 levels)                               |
+| `file_info`      | Tells the REAL type of a file (png, pdf, exe, mp4, zip…) from its content + encoding if it is text |
+| `read_text`      | Reads text from files of ANY size, in chunks (follow `proximoOffset`); detects utf-8, cp1252, utf-16 and latin1 |
+| `write_text`     | Creates/overwrites text files (the old one goes to the trash)       |
+| `read_binary`    | Reads binary in base64 in chunks — a file of any size               |
+| `write_binary`   | Receives a binary file (up to 8 MB) from the bridge                 |
+| `search`         | Searches by name or by content across the whole home                |
+| `mkdir`          | Creates folders                                                     |
+| `move`/`rename`  | Moves/renames files and folders                                     |
+| `delete`         | Sends to the **agent's trash** (never really deletes)               |
+| `restore`        | Restores an item from the trash                                     |
+| `organize_plan`  | Generates an organization plan by file type                         |
+| `apply_plan`     | Executes the plan (with undo)                                       |
+| `duplicates`     | Finds duplicate files by size + hash                                |
+| `disk_usage`     | Shows the folders that take up the most space                       |
+| `undo_last`      | Undoes the last reversible action                                   |
+| `free_space`     | Shows free disk space                                               |
+| `mouse_position` | Where the cursor is now (x, y) and the screen size |
+| `mouse_move`     | Moves the cursor to a position (without clicking) |
+| `mouse_click`    | Clicks at a position — left, right, or middle button, single or double |
+| `mouse_scroll`   | Scrolls the page up, down, left, or right |
+| `mouse_drag`     | Drags from one position to another |
+| `keyboard_type`  | Types text on your keyboard (the text goes through the anti-catastrophe lock) |
+| `keyboard_key`   | Fires a key or shortcut (enter, backspace, ctrl+c...). Paste and TAB are blocked |
+| `screenshot`     | Takes a screenshot of the whole screen and returns the image in base64 (`format:"jpg"` makes it much smaller) |
+| `screenshot_window` | Takes a screenshot of ONE window (the one in focus, or the one matching `window_title`/`window_class`/`window_id`) |
+| `run_command`    | Executes a shell command. Depends on the mode (see below): **supervised** asks for `s/N` in the terminal; **autonomous** executes directly, except catastrophic patterns |
+| `god_mode`       | Turns god mode on/off (the AI asks here in the chat and you accept). Turning it off returns the agent to the previous mode |
+| `skill_update`   | Forces an update of the skill package (spec, machine variant, manual, and new resources). The agent already does this on its own, at boot and every 60 s |
+| `task_done`      | Closes the task: the agent writes `relatorio-ponte.txt` with what was done (the summary the AI sends) and opens it on your screen (the AI sends it when it finishes) |
 
-## Os 3 modos do run_command
+## The 3 run_command modes
 
-| Modo | Como ativar | O que acontece |
+| Mode | How to enable | What happens |
 | ---- | ----------- | -------------- |
-| **Desligado** (padrão) | — | Nenhum comando de shell roda. Só operações de arquivo. |
-| **Supervisionado** | `npx ponte-local start --allow-run --save` | Cada comando aparece numa caixa no terminal e roda só com `s` + Enter (60s para responder). |
-| **Autônomo** | `npx ponte-local start --auto --save` | A IA executa os comandos SOZINHA, sem perguntar. O terminal só registra `[AUTO] $ comando`. Uma trava anticatástrofe recusa sempre: `rm -rf` na raiz/home/sistema, `mkfs`, `dd` em disco, fork bomb, `wipefs`, `shred` em dispositivo. |
+| **Off** (default) | — | No shell command runs. File operations only. |
+| **Supervised** | `npx ponte-local start --allow-run --save` | Each command appears in a box in the terminal and only runs with `s` + Enter (60s to answer). |
+| **Autonomous** | `npx ponte-local start --auto --save` | The AI executes commands ON ITS OWN, without asking. The terminal only records `[AUTO] $ command`. An anti-catastrophe lock always refuses: `rm -rf` on root/home/system, `mkfs`, `dd` on a disk, fork bomb, `wipefs`, `shred` on a device. |
 
-A escalada de permissão é sempre FÍSICA: é você quem digita `--allow-run`
-ou `--auto` no SEU terminal — a IA não consegue ligar modos sozinha.
+Permission escalation is always PHYSICAL: it is you who types `--allow-run`
+or `--auto` in YOUR terminal — the AI cannot enable modes on its own.
 
-## Modo supervisionado — detalhe
+## Supervised mode — detail
 
-1. Você religa o agente com `--allow-run --save` (uma vez só; fica salvo)
-2. Quando a IA propor um comando, ele aparece numa caixa no terminal do agente
-3. Você lê o comando e digita `s` (executar) ou `n`/Enter (recusar)
-4. Sem resposta em 60s = recusado automaticamente
-5. A saída do comando volta pela ponte pra IA analisar
+1. You restart the agent with `--allow-run --save` (once only; it stays saved)
+2. When the AI proposes a command, it appears in a box in the agent's terminal
+3. You read the command and type `s` (execute) or `n`/Enter (refuse)
+4. No answer in 60s = automatically refused
+5. The command's output comes back through the bridge for the AI to analyze
 
-A trava é física: o comando só roda se VOCÊ apertar Enter no SEU teclado.
-Se o agente rodar em background (sem terminal), nada é executado.
+The lock is physical: the command only runs if YOU press Enter on YOUR keyboard.
+If the agent runs in the background (without a terminal), nothing is executed.
 
-## modo deus (opcional — a decisão é sua, no chat)
+## god mode (optional — the decision is yours, in the chat)
 
-O **modo deus** desliga as confirmações `s/N` do `run_command`: a IA passa a
-executar comandos sem você apertar nada. O que continua igual de jeito
-nenhum: a trava anticatástrofe (recusa `rm -rf` na raiz/home/sistema, `mkfs`,
-`dd` em disco etc.), pastas sensíveis bloqueadas, exclusão só via lixeira
-com `undo_last`, e tudo registrado em `ponte-log.jsonl`.
+**god mode** turns off the `s/N` confirmations for `run_command`: the AI starts
+executing commands without you pressing anything. What stays exactly the same, no
+matter what: the anti-catastrophe lock (refuses `rm -rf` on root/home/system, `mkfs`,
+`dd` on a disk, etc.), sensitive folders blocked, deletion only via the trash
+with `undo_last`, and everything recorded in `ponte-log.jsonl`.
 
-- **A IA pergunta você NO CHAT**, logo depois que a ponte conecta — nada de
-  digitar s/N no terminal. Você aceita na conversa, a IA envia o comando e
-  pronto: fica salvo em `ponte.config.json` (`"godMode": true`).
-- Se você recusar, a IA registra a recusa e não pergunta de novo — mas
-  basta você pedir ("ativa o modo deus") que ela ativa na hora.
-- **Desligar é livre e imediato**: a IA manda `god_mode {"enabled": false}`
-  ou você edita o `ponte.config.json`. Desligado, o `run_command` volta ao
-  modo anterior (supervisionado volta a pedir `s/N`).
+- **The AI asks you IN THE CHAT**, right after the bridge connects — nothing about
+  typing s/N in the terminal. You accept in the conversation, the AI sends the command and
+  done: it stays saved in `ponte.config.json` (`"godMode": true`).
+- If you refuse, the AI records the refusal and does not ask again — but
+  just ask ("turn on god mode") and it turns it on right away.
+- **Turning it off is free and immediate**: the AI sends `god_mode {"enabled": false}`
+  or you edit `ponte.config.json`. Turned off, `run_command` goes back to
+  the previous mode (supervised asks for `s/N` again).
 
-## O agente e a skill se atualizam sozinhos
+## The agent and the skill update themselves
 
-O **agent.js** também se atualiza: a cada 30 min o agente checa se há versão
-nova no repo, baixa, valida com `node --check` e a deixa pronta. No **próximo
-boot** ela entra em vigor (o anterior fica como `agent.js.bak`).
+**agent.js** also updates itself: every 30 min the agent checks whether there is a new
+version in the repo, downloads it, validates it with `node --check`, and leaves it ready. On the **next
+boot** it takes effect (the previous one stays as `agent.js.bak`).
 
 ```
   ┌──────────────────────────────────────────────┐
@@ -248,17 +247,17 @@ boot** ela entra em vigor (o anterior fica como `agent.js.bak`).
     Baixada e validada. Reinicie o agente para usar.
 ```
 
-É Node puro — funciona igual no Linux, Windows, macOS e Termux. Se você
-instalou com `npx`, o próprio `npx` já pega a versão nova do npm.
+It is pure Node — it works the same on Linux, Windows, macOS, and Termux. If you
+installed with `npx`, `npx` itself already grabs the new version from npm.
 
-### A skill se atualiza sozinha (e é um pacote inteiro)
+### The skill updates itself (and it is a whole package)
 
-A skill é um **pacote** de arquivos, não um `.md` solto: a spec principal, a
-variante "dentro da máquina", o manual e os recursos novos. O repo publica
-um manifesto que lista tudo — e o agente baixa o pacote inteiro sozinho (no
-boot e a cada 60 s).
+The skill is a **package** of files, not a loose `.md`: the main spec, the
+"inside the machine" variant, the manual, and new resources. The repo publishes
+a manifest listing everything — and the agent downloads the whole package on its own (at
+boot and every 60 s).
 
-Quando muda, você vê no terminal:
+When it changes, you see it in the terminal:
 
 ```
   ┌──────────────────────────────────────────────┐
@@ -268,81 +267,81 @@ Quando muda, você vê no terminal:
     A IA ja usa a versao nova. Nada a fazer.
 ```
 
-Para forçar na hora, ou para atualizar também o `agent.js`:
+To force it right away, or to also update `agent.js`:
 
 ```bash
 npx ponte-local update
 ```
 
-Ou peça para a IA mandar `{"action":"skill_update","args":{}}`.
+Or ask the AI to send `{"action":"skill_update","args":{}}`.
 
-O agente baixa o pacote mais recente do repo no boot e a cada 60 s e salva
-aqui na pasta dele (`SKILL.md`, `SKILL-MAQUINA.md`, `LEIA-ME.md` e a pasta
-`skill/` com os recursos). É a versão vigente das instruções para qualquer IA
-que opera a ponte — nada de copiar à mão. Para forçar na hora, a IA manda
-`{"action":"skill_update","args":{}}` e recebe de volta a versão antiga, a
-nova e a lista de arquivos. O `ping` também mostra a versão do pacote.
+The agent downloads the latest package from the repo at boot and every 60 s and saves
+it here in its folder (`SKILL.md`, `LEIA-ME.md`, and the
+`skill/` folder with the resources). It is the current version of the instructions for any AI
+operating the bridge — no copying by hand. To force it right away, the AI sends
+`{"action":"skill_update","args":{}}` and gets back the old version, the
+new one, and the file list. `ping` also shows the package version.
 
-## Relatório da tarefa (a IA fecha com `task_done`)
+## Task report (the AI closes with `task_done`)
 
-Quem decide que a tarefa acabou é a IA — mas desde a v1.10.0 há um cronômetro
-de segurança: tarefa parada por mais de 3 minutos (env `PONTE_TAREFA_GAP_MS`)
-fecha sozinha e o relatório abre mesmo sem `task_done` (o agente como serviço
-nunca mais "esquece" o relatório). Quando ela termina
-o trabalho, manda o comando `task_done` com um `resumo` em texto do que foi
-feito e o agente, na hora, grava `relatorio-ponte.txt` na pasta dele e abre
-na sua tela: duração, modo ativo, quantos comandos rodaram e, em linguagem
-de gente, **O QUE FOI FEITO** — sem lista de comandos. Se algo deu errado,
-aparece uma seção "FALHAS" no fim. Quando a TAREFA SEGUINTE começa, o agente
-fecha a janela do relatório anterior sozinho e apaga o txt (também no boot
-do agente); encerrar com `Ctrl+C` com tarefa aberta gera o relatório antes
-de sair. Se aparecer `abriuRelatorio:false`, não houve comando de trabalho.
+Who decides the task is finished is the AI — but since v1.10.0 there is a safety
+timer: a task stopped for more than 3 minutes (env `PONTE_TAREFA_GAP_MS`)
+closes on its own and the report opens even without `task_done` (the agent as a service
+never "forgets" the report again). When it finishes
+the work, it sends the `task_done` command with a `resumo` in text of what was
+done, and the agent, right away, writes `relatorio-ponte.txt` in its folder and opens
+it on your screen: duration, active mode, how many commands ran, and, in plain
+language, **WHAT WAS DONE** — no command list. If something went wrong,
+a "FALHAS" section appears at the end. When the NEXT TASK starts, the agent
+closes the previous report window on its own and deletes the txt (also at agent
+boot); stopping with `Ctrl+C` while a task is open generates the report before
+exiting. If `abriuRelatorio:false` appears, there was no work command.
 
-Comandos exatos que ele usa para abrir, por plataforma:
+Exact commands it uses to open it, by platform:
 
 - **Windows:** `start "" "relatorio-ponte.txt"` (fallback: `explorer.exe`)
 - **Linux:** `xdg-open relatorio-ponte.txt` (fallbacks: `gio open`, `kde-open5`, `kde-open`)
 - **macOS:** `open relatorio-ponte.txt`
 
-Sem ambiente gráfico (SSH, servidor), ele só salva o arquivo e avisa no terminal.
+Without a graphical environment (SSH, server), it just saves the file and warns in the terminal.
 
-## Atualizar o agente à mão (comandos exatos)
+## Updating the agent by hand (exact commands)
 
-**O jeito mais fácil é `npx ponte-local update`** — baixa o `agent.js` novo E o
-pacote inteiro da skill e aplica nos dois:
+**The easiest way is `npx ponte-local update`** — it downloads the new `agent.js` AND the
+whole skill package and applies both:
 
 ```bash
 npx ponte-local update
 ```
 
-O `agent.js` também dá para trocar na mão:
+`agent.js` can also be swapped by hand:
 
-- **Linux:** `cd ~/ponte-agent && bash atualizar.sh` — ou direto:
+- **Linux:** `cd ~/ponte-agent && bash atualizar.sh` — or directly:
   `curl -fso agent.js https://raw.githubusercontent.com/micsxnn/ponte-local/main/agente/agent.js`
 - **Windows (PowerShell):**
   `curl.exe -fso agent.js https://raw.githubusercontent.com/micsxnn/ponte-local/main/agente/agent.js`
 
-Depois é só encerrar (`Ctrl+C`) e religar (`npx ponte-local start`).
+Then just stop (`Ctrl+C`) and restart (`npx ponte-local start`).
 
-## O que o agente NUNCA faz
+## What the agent NEVER does
 
-- **Com o run_command desligado** (padrão): não executa nenhum comando de shell
-- **No modo supervisionado**: nenhum comando roda sem você digitar "s" no terminal — e cada comando aparece por completo antes
-- **No modo autônomo**: comandos rodam sem confirmação, MAS a trava anticatástrofe recusa os que destroem o sistema de uma vez (no Windows: `format`, `diskpart`, `rd /s` em raiz de drive etc.), e TUDO fica registrado em `ponte-log.jsonl`
-- **No modo deus**: igual ao autônomo — sem `s/N`, mas a trava anticatástrofe segue recusando padrões de destruição, e a ativação só aconteceu porque você aceitou no chat
-- Não acessa nada fora da sua home (ações de arquivo)
-- Não toca em pastas sensíveis: `.ssh`, `.gnupg`, `.config`, `.password-store`,
+- **With run_command off** (default): it executes no shell command
+- **In supervised mode**: no command runs without you typing "s" in the terminal — and each command appears in full beforehand
+- **In autonomous mode**: commands run without confirmation, BUT the anti-catastrophe lock refuses the ones that destroy the system at once (on Windows: `format`, `diskpart`, `rd /s` on a drive root, etc.), and EVERYTHING stays recorded in `ponte-log.jsonl`
+- **In god mode**: same as autonomous — no `s/N`, but the anti-catastrophe lock keeps refusing destruction patterns, and activation only happened because you accepted in the chat
+- It accesses nothing outside your home (file actions)
+- It does not touch sensitive folders: `.ssh`, `.gnupg`, `.config`, `.password-store`,
   `.aws`, `.kube`
-- Não apaga arquivos permanentemente (sempre lixeira, sempre recuperável)
+- It does not delete files permanently (always trash, always recoverable)
 
-## Arquivos gerados aqui
+## Files generated here
 
-- `ponte.config.json` — servidor, token, escopo e modo deus (criado com `--save` / perguntas)
-- `ponte-log.jsonl` — registro local de tudo que aconteceu, com informação de
-  desfazer
-- `SKILL.md` — instruções mais recentes da ponte, baixadas sozinhas do repo
-- `ponte-agent.log` (só no Windows, via `rodar.bat`) — a saída do agente que
-  iria para o console; é para lá que você olha se algo estranhar
+- `ponte.config.json` — server, token, scope, and god mode (created with `--save` / questions)
+- `ponte-log.jsonl` — local record of everything that happened, with undo
+  information
+- `SKILL.md` — the bridge's latest instructions, downloaded on their own from the repo
+- `ponte-agent.log` (only on Windows, via `rodar.bat`) — the agent output that
+  would go to the console; that is where you look if something seems odd
 
-Você pode ler os dois com qualquer editor. O código do agente é um arquivo só
-e está aberto — vale a pena conferir.
+You can read both with any editor. The agent's code is a single file
+and is open — it is worth checking.
