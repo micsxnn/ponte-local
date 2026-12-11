@@ -5,19 +5,13 @@
     {
       "origem": "SKILL.md",
       "destino": "SKILL.md",
-      "sha256": "ccd60ff3cae92fdf067a4b7c1f164f643aac02a7b0b092a4ac44f3f99606d518",
+      "sha256": "d997fa0fd0feed49fd41fc8fd05ed2041ba55728d6300776cf3250efcab7d2b0",
       "descricao": "Especificacao principal da skill (a que a IA na VM leia)"
-    },
-    {
-      "origem": "agente/SKILL.md",
-      "destino": "SKILL-MAQUINA.md",
-      "sha256": "defbca440d44ba563026c920fefc329a8a898ea02806f9149dba6f37494e3c3b",
-      "descricao": "Variante da skill para a IA que esta dentro da maquina do usuario"
     },
     {
       "origem": "agente/LEIA-ME.md",
       "destino": "LEIA-ME.md",
-      "sha256": "9a5a884d868b2f58e1051927befa4432d02654c141495db63fd350c09ef02323",
+      "sha256": "20ebe2b3731b7b84209b862b720607161440d4984d0802396cbe1106ba3b2f33",
       "descricao": "Manual do agente para o usuario final"
     },
     {
