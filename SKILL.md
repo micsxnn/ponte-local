@@ -1,259 +1,258 @@
 ---
 name: ponte-local
 description: >-
-  Operar o PC do usuário (Windows ou Linux) remotamente pelo chat. Instalar a
-  ponte (relay Next.js + agente Node.js zero-dependências), mostrar ao usuário
-  o que ele precisa instalar, validar a conexão e executar operações de
-  arquivos e comandos, com modos supervisionado/autônomo, lixeira com undo,
-  trava anticatástrofe e uma lane por máquina (cada PC com token e fila
-  próprios — comando de uma máquina nunca executa na outra). Use quando o
-  usuário pedir para você mexer no computador dele: organizar arquivos,
-  procurar coisas, rodar comandos, trocar configurações do desktop, automatizar
-  tarefas locais, ler arquivos de qualquer formato ou tamanho (leitura por
-  pedaços), com modo deus opcional (run_command sem confirmações s/N — a IA
-  pergunta ao usuário NO CHAT logo após conectar e ativa; nada no terminal) e
-  skill que o agente atualiza sozinho do repo. Se a ponte já está no ar,
-  qualquer IA (Claude, Manus…) opera só com a URL e o ADMIN_TOKEN — sem
-  hospedar nada.
+  Operate the user's PC (Windows or Linux) remotely from chat. Install the
+  bridge (Next.js relay + zero-dependency Node.js agent), show the user
+  what they need to install, validate the connection and run file and
+  command operations, with supervised/autonomous modes, trash with undo,
+  anti-catastrophe lock and one lane per machine (each PC with its own
+  token and queue — a command for one machine never runs on another). Use
+  when the user asks you to work on their computer: organize files,
+  search for things, run commands, change desktop settings, automate
+  local tasks, read files of any format or size (chunked reading), with
+  optional god mode (run_command without s/N confirmations — the AI
+  asks the user IN CHAT right after connecting and enables it; nothing
+  in the terminal) and a skill the agent updates itself from the repo. If
+  the bridge is already up, any AI (Claude, Manus…) operates with only
+  the URL and the ADMIN_TOKEN — without hosting anything.
 ---
 
 <!-- skill-version: 4.9.0 -->
 
-# Ponte Local — operação remota do PC do usuário
+# Ponte Local — remote operation of the user's PC
 
-## QUAL COMANDO É O MEU? (leia antes de tudo)
+## WHICH COMMAND IS MINE? (read before anything else)
 
-O pacote `ponte-local` é **híbrido**: o mesmo `npx` serve a dois lados
-opostos. **Você, IA, roda o comando do lado AGENTE — na sua VM, no seu
-servidor. NUNCA o do lado usuário.**
+The `ponte-local` package is **hybrid**: the same `npx` serves two
+opposite sides. **You, the AI, run the AGENT-side command — on your VM, on
+your server. NEVER the user-side one.**
 
-| | **O SEU (agente, na VM)** | **DO USUÁRIO (no PC físico)** |
+| | **YOURS (agent, on the VM)** | **THE USER'S (on the physical PC)** |
 |---|---|---|
-| **Comando** | `npx ponte-local skill`<br>`npx ponte-local acoes` | `npx ponte-local start` |
-| **O que faz** | imprime a spec e o manual das ações | sobe o agente local |
-| **Executa?** | **NUNCA** — é só leitura | **SIM** — é o único lado que executa |
-| **Grava config?** | nunca | sim (`~/ponte-agent/`) |
-| **Abre socket?** | nunca | sim (conversa com o relay) |
+| **Command** | `npx ponte-local skill`<br>`npx ponte-local acoes` | `npx ponte-local start` |
+| **What it does** | prints the spec and the actions manual | starts the local agent |
+| **Does it execute?** | **NEVER** — read-only | **YES** — it is the only side that executes |
+| **Does it write config?** | never | yes (`~/ponte-agent/`) |
+| **Does it open a socket?** | never | yes (talks to the relay) |
 
-**SEUS COMANDOS (use estes):**
+**YOUR COMMANDS (use these):**
 
 ```bash
-npx ponte-local skill                  # a especificação completa desta skill
-npx ponte-local skill <secao>          # uma seção: skill operacao, skill acoes,
+npx ponte-local skill                  # the complete specification of this skill
+npx ponte-local skill <section>        # one section: skill operacao, skill acoes,
                                        #   skill instalacao, skill relay, skill url,
                                        #   skill 5-leis, skill referencia, skill
                                        #   seguranca, skill apendice-a, skill terminal
-npx ponte-local skill --lista          # índice das seções
-npx ponte-local acoes                  # manual das 31 ações (mouse, tela, arquivos...)
-npx ponte-local acoes mouse_click      # detalhe de UMA ação
-npx ponte-local acoes --json           # todas as ações em JSON
+npx ponte-local skill --lista          # index of the sections
+npx ponte-local acoes                  # manual of the 31 actions (mouse, screen, files...)
+npx ponte-local acoes mouse_click      # detail of ONE action
+npx ponte-local acoes --json           # all actions in JSON
 ```
 
-**O COMANDO DO USUÁRIO (NÃO é seu — mande ele COLAR no terminal dele):**
+**THE USER'S COMMAND (NOT yours — tell them to PASTE it into their terminal):**
 
 ```bash
 npx ponte-local start --server https://URL_DA_PONTE --token TOKEN_DA_MAQUINA_X --auto --save
 ```
 
-**NUNCA rode `npx ponte-local start` na sua VM.** `start` sobe um agente
-local, liga a trava anticatástrofe e abre uma ponte de saída — é a
-**instrução para o terminal do usuário**, não para você. Se a ponte precisa
-ser instalada, você **entrega o comando** (o Bloco de Entrega do Passo 4) e
-o usuário cola. Se a ponte já está no ar (Apêndice A), você nem precisa dele:
-opera só por `curl` na API.
+**NEVER run `npx ponte-local start` on your VM.** `start` starts a local
+agent, engages the anti-catastrophe lock and opens an outbound bridge — it is
+the **instruction for the user's terminal**, not for you. If the bridge needs
+to be installed, you **deliver the command** (the Delivery Block of Step 4)
+and the user pastes it. If the bridge is already up (Appendix A), you do not
+even need it: you operate only via `curl` to the API.
 
-Você **nunca** executa nada no PC do usuário diretamente: você **enfileira
-comandos** (`POST /api/ponte/cmd`) e o agente que está lá executa — com a
-trava, o escopo e a lixeira dele. Sua spec e o manual de ações saem pelo
-comando de leitura, no seu lado.
+You **never** execute anything on the user's PC directly: you **enqueue
+commands** (`POST /api/ponte/cmd`) and the agent that is there executes them — with
+its lock, its scope and its trash. Your spec and the actions manual come out
+through the read command, on your side.
 
-## 0. A ponte em 60 segundos
+## 0. The bridge in 60 seconds
 
-Três personagens:
+Three characters:
 
-- **RELAY** — a central. Um app Next.js rodando num servidor (VM, preview de
-  plataforma ou VPS). Guarda as filas de comandos e os resultados.
-- **AGENTE** — o mordomo. Um arquivo só, `agent.js`, sem dependências, rodando
-  no PC do usuário. Ele **poll** (checa de tempo em tempo, a cada 1,5 s) o
-  relay, executa o que chega e devolve o resultado. Só abre conexão de
-  **saída** — nada de porta aberta, firewall, port forwarding ou VPN.
-- **VOCÊ** — a IA que lê isto. Opera por HTTPS com `curl` (ou o `ponte.py`),
-  de qualquer lugar do mundo.
+- **RELAY** — the hub. A Next.js app running on a server (VM, platform
+  preview or VPS). It stores the command queues and the results.
+- **AGENT** — the butler. A single file, `agent.js`, with no dependencies, running
+  on the user's PC. It **polls** (checks from time to time, every 1.5 s) the
+  relay, executes whatever arrives and returns the result. It only opens an
+  **outbound** connection — no open port, firewall, port forwarding or VPN.
+- **YOU** — the AI reading this. You operate over HTTPS with `curl` (or `ponte.py`),
+  from anywhere in the world.
 
 ```
 ┌──────────────┐   poll (1,5s)    ┌─────────────────────┐   admin    ┌──────────┐
-│ PC do usuário │ ◄──────────────► │ relay Next.js       │ ◄────────► │   VOCÊ   │
-│  agent.js     │  GET  /poll      │ /api/ponte/*        │ injeta cmd │ (IA que  │
-│ (zero deps)   │  POST /result    │ URL pública https   │ + lê res.  │ lê isto) │
+│  User's PC    │ ◄──────────────► │ relay Next.js       │ ◄────────► │   YOU    │
+│  agent.js     │  GET  /poll      │ /api/ponte/*        │ inject cmd │ (AI that │
+│ (zero deps)   │  POST /result    │ public https URL    │ + read res │ reads it)│
 └──────────────┘                  └─────────────────────┘            └──────────┘
 ```
 
-O ciclo de UM comando: você faz `POST /cmd` dizendo a **lane** → o agente da
-lane polla, executa → responde `POST /result` → você lê em
-`GET /results?since=N`. Pronto.
+The cycle of ONE command: you do `POST /cmd` saying the **lane** → the lane's agent
+polls, executes → replies `POST /result` → you read it in
+`GET /results?since=N`. Done.
 
-**Lane** é a linha privada que liga você a UMA máquina: 1 máquina = 1 token =
-1 lane = 1 fila. Comando destinado a uma máquina nunca executa na outra.
+**Lane** is the private line that connects you to ONE machine: 1 machine = 1 token =
+1 lane = 1 queue. A command meant for one machine never runs on another.
 
-**Glossário** (os termos abaixo são usados no arquivo inteiro):
+**Glossary** (the terms below are used throughout the file):
 
-| Termo | Significado em 1 frase |
+| Term | Meaning in 1 sentence |
 |---|---|
-| `relay` | a central (Next.js) que guarda filas e resultados, hospedada num servidor |
-| `agente` | o `agent.js` no PC do usuário; executa e devolve |
-| `lane` | a fila de UMA máquina; o nome nasce do sufixo de `PONTE_TOKEN_<NOME>` |
-| `poll` | o agente checar o relay a cada 1,5 s ("tem coisa pra mim?") |
-| `token` | senha de 24+ caracteres; um por máquina (`PONTE_TOKEN_*`) + um seu (`PONTE_ADMIN_TOKEN`) |
-| `ADMIN_TOKEN` | o SEU token de operador — usado no header `x-ponte-admin` |
-| `.env` | arquivo de variáveis do relay no servidor; é lá que os tokens nascem (em hospedagem que limpa `.env`, nascem no `.env.ponte` — ver Passo 2) |
-| `/status` | o painel privado do operador (JSON): versão, lanes, quem está conectado |
-| `chat` | canal separado por lane para o usuário mandar texto/imagem e você responder (não é `/cmd`) |
-| `pedaço` / `proximoOffset` | leitura de arquivo fatiada; cada resposta traz o offset do próximo pedaço |
-| `modo deus` | agente para de pedir s/N para `run_command`; ativado só com aceite do usuário NO CHAT |
-| `trava anticatástrofe` | bloqueio FÍSICO no agente dos comandos destrutivos (veja a Lei 4) |
-| `s/N` | caixa de confirmação que aparece no terminal do usuário em modo supervisionado (60 s) |
+| `relay` | the hub (Next.js) that stores queues and results, hosted on a server |
+| `agente` | the `agent.js` on the user's PC; it executes and returns |
+| `lane` | the queue of ONE machine; the name comes from the suffix of `PONTE_TOKEN_<NOME>` |
+| `poll` | the agent checking the relay every 1.5 s ("anything for me?") |
+| `token` | a 24+ character password; one per machine (`PONTE_TOKEN_*`) + one of yours (`PONTE_ADMIN_TOKEN`) |
+| `ADMIN_TOKEN` | YOUR operator token — used in the `x-ponte-admin` header |
+| `.env` | the relay's variables file on the server; that is where tokens are born (on hosting that clears `.env`, they are born in `.env.ponte` — see Step 2) |
+| `/status` | the operator's private panel (JSON): version, lanes, who is connected |
+| `chat` | a separate channel per lane for the user to send text/image and for you to reply (it is not `/cmd`) |
+| `pedaço` / `proximoOffset` | sliced file reading; each response brings the offset of the next chunk |
+| `modo deus` | the agent stops asking s/N for `run_command`; enabled only with the user's acceptance IN CHAT |
+| `trava anticatástrofe` | a PHYSICAL block in the agent of destructive commands (see Law 4) |
+| `s/N` | confirmation box that appears in the user's terminal in supervised mode (60 s) |
 
-**Diga assim ao usuário (apresentação em 2 frases):**
-> "Instalei aí um programinha que me deixa organizar arquivos e rodar comandos
-> no seu PC pelo nosso chat. Ele só faz conexão de saída para o meu servidor —
-> não abre porta no seu computador, não precisa de VPN nem mexer no roteador."
+**Say it like this to the user (2-sentence introduction):**
+> "I installed a little program there that lets me organize files and run commands
+> on your PC from our chat. It only makes outbound connections to my server —
+> it does not open a port on your computer, it does not need a VPN or any change to the router."
 
-## 1. AS 5 LEIS — valem mais que tudo que vem depois
+## 1. THE 5 LAWS — they outweigh everything that follows
 
-**Lei 1 — Toda tarefa termina com `task_done`.** Última ação de toda tarefa,
-sem exceção:
+**Law 1 — Every task ends with `task_done`.** Last action of every task,
+without exception:
 
 ```json
 {"action":"task_done","args":{"resumo":"O QUE foi feito, em 1-4 linhas, linguagem simples para o usuário"}}
 ```
 
-O agente grava `relatorio-ponte.txt` e abre na tela do usuário com a seção
-**O QUE FOI FEITO** (o seu resumo, sem lista de comandos) e **FALHAS** (só se
-algo errou). Para ele, "a ponte funcionou" = a janela abrir. Redes de
-segurança do agente (não são licença para esquecer): pausa de 3 min entre
-comandos fecha a tarefa sozinha (env `PONTE_TAREFA_GAP_MS`, mínimo 1 s) e o
-encerramento do agente gera o relatório antes de sair. A tarefa seguinte fecha a janela
-anterior e apaga o txt; o BOOT do agente TAMBÉM apaga o txt anterior mesmo que
-nunca tenha abrido — em máquina sem interface gráfica, salve o conteúdo do txt
-ANTES de religar o agente (é a única cópia; o caminho fica impresso no
-terminal). `ping` e `task_done` não contam
-como trabalho; `task_done` sem comando de trabalho devolve `abriuRelatorio:false`.
-**Diga assim, na primeira tarefa:** "quando eu terminar, uma janela de
-relatório abre na sua tela. Se não abrir, me avisa."
+The agent writes `relatorio-ponte.txt` and opens it on the user's screen with the
+**O QUE FOI FEITO** section (your summary, without a list of commands) and **FALHAS** (only if
+something went wrong). For them, "the bridge worked" = the window opening. Agent
+safety nets (they are not a license to forget): a 3 min pause between
+commands closes the task by itself (env `PONTE_TAREFA_GAP_MS`, minimum 1 s) and
+the agent shutting down generates the report before exiting. The next task closes the previous
+window and deletes the txt; the agent's BOOT ALSO deletes the previous txt even if it
+never opened — on a machine without a graphical interface, save the contents of the txt
+BEFORE restarting the agent (it is the only copy; the path is printed in the
+terminal). `ping` and `task_done` do not count
+as work; `task_done` with no work command returns `abriuRelatorio:false`.
+**Say it like this, on the first task:** "when I finish, a report
+window will open on your screen. If it does not open, let me know."
 
-**Lei 2 — Todo comando vai na lane da máquina certa.** `POST /cmd` EXIGE
-`"lane":"<nome>"` (sem lane o relay REJEITA). Não invente nome: o `/status`
-mostra as lanes que existem e qual máquina está em cada uma
-(`lanes.<lane>.agentInfo.maquina`). Antes de mirar, confira
-`conectado:true` na lane alvo.
+**Law 2 — Every command goes on the right machine's lane.** `POST /cmd` REQUIRES
+`"lane":"<nome>"` (without a lane the relay REJECTS it). Do not invent a name: `/status`
+shows the lanes that exist and which machine is on each one
+(`lanes.<lane>.agentInfo.maquina`). Before aiming, check
+`conectado:true` on the target lane.
 
-**Lei 3 — modo deus se pergunta NO CHAT.** Assim que conectar, envie um
-`ping`: se vier `modoDeus:false` e `godModeDeclined:false`, pergunte AQUI na
-conversa — nunca nada digitado no terminal do usuário:
+**Law 3 — god mode is asked about IN CHAT.** As soon as you connect, send a
+`ping`: if it comes back `modoDeus:false` and `godModeDeclined:false`, ask HERE in the
+conversation — never anything typed in the user's terminal:
 
-> "quer ativar o modo deus? Com ele eu executo comandos sem pedir s/N — a
-> trava anticatástrofe, a lixeira e o log continuam valendo."
+> "want to enable god mode? With it I run commands without asking s/N — the
+> trava anticatástrofe, the trash and the log still apply."
 
-Aceitou → `god_mode {"enabled":true}` e confirme. Recusou →
-`god_mode {"declined":true}` (fica registrado e você não pergunta de novo; um
-aceite novo limpa a recusa). Desligar é livre, sem pergunta:
-`god_mode {"enabled":false}`. O aceite do usuário NO CHAT também habilita o
-`run_command` de uma ponte instalada sem `--auto`/`--allow-run` — a decisão
-sempre é dele, o terminal é que não precisa de flag.
+Accepted → `god_mode {"enabled":true}` and confirm. Declined →
+`god_mode {"declined":true}` (it stays recorded and you do not ask again; a
+new acceptance clears the refusal). Turning it off is free, with no question:
+`god_mode {"enabled":false}`. The user's acceptance IN CHAT also enables
+`run_command` on a bridge installed without `--auto`/`--allow-run` — the decision
+is always theirs, it is just the terminal that needs no flag.
 
-**Lei 4 — A trava anticatástrofe é intransponível ONDE ELA RODA.** Ela
-cobre **ação perigosa**, não só texto perigoso: `rm`/`mv` com glob, `mv` de
-alvo de sistema, `sudo` com flags (`-n`, `-i`, `-u`), `bash -lc '...'`,
+**Law 4 — The anti-catastrophe lock is unpassable WHERE IT RUNS.** It
+covers **dangerous action**, not just dangerous text: `rm`/`mv` with glob, `mv` of a
+system target, `sudo` with flags (`-n`, `-i`, `-u`), `bash -lc '...'`,
 `eval`, `python -c`/`perl -e`/`node -e`, `source ./x.sh`, alias, `!!`,
-**comando via variável** (`r=rm; $r -rf /`), **alias de binário**
-(`busybox rm -rf /`), **loop de shell** (`for f in /etc/*; do rm -rf $f; done`),
-**`awk system()`**, **`cd` para fora da home**, **escrita em arquivo de
-sistema** (redirect, `tee`, `truncate`, `install`, `dd of=`),
-leitura de `/etc/shadow` ou de `~/.ssh`/`~/.aws`/`~/.npmrc`,
-leitura da config/log do agente (inclusive por glob, pasta ou `find -exec`),
+**command via variable** (`r=rm; $r -rf /`), **binary alias**
+(`busybox rm -rf /`), **shell loop** (`for f in /etc/*; do rm -rf $f; done`),
+**`awk system()`**, **`cd` outside home**, **writing to a system
+file** (redirect, `tee`, `truncate`, `install`, `dd of=`),
+reading `/etc/shadow` or `~/.ssh`/`~/.aws`/`~/.npmrc`,
+reading the agent's config/log (including via glob, folder or `find -exec`),
 `cmd /c rd /s`,
-aliases do PowerShell (`rm`, `rd`, `del`, `erase`), `$env:windir`, `reg
-delete`, `net user`, `takeown`, `icacls`, `bcdedit`. Se a ação **parece**
-destrutiva e a trava não pegou, **confirme com o usuário** em vez de
-executar. Ela roda no
-modo autônomo e no modo deus — nesses dois, nem modo deus contorna, nem
-aprovação. Em modo SUPERVISIONADO a trava NÃO roda: a proteção lá é o usuário,
-que aprova cada comando com `s`. Bloqueados na trava: fork bomb, expansão de
-comando (`$( )`, backtick, `>( )`), `mkfs`, `wipefs`, `dd of=` e `shred` em
-dispositivo clássico (`sd*`, `nvme*`, `mmcblk*`, `hd*`, `vd*`, `loop*`),
-escrita em `/dev/*`, `find -delete`, `xargs` com comando destrutivo (com ou
-sem flags no meio), pipe para interpretador (`| sh`, `| python`…), `curl | sh`,
-`chmod/chown -R` em pasta do sistema, `rm -r` em `/`, `/*`, `/home`, `~`,
+PowerShell aliases (`rm`, `rd`, `del`, `erase`), `$env:windir`, `reg
+delete`, `net user`, `takeown`, `icacls`, `bcdedit`. If the action **looks**
+destructive and the lock did not catch it, **confirm with the user** instead of
+executing. It runs in
+autonomous mode and in god mode — in those two, not even god mode bypasses it, not even
+approval. In SUPERVISED mode the lock does NOT run: the protection there is the user,
+who approves each command with `s`. Blocked by the lock: fork bomb, command
+expansion (`$( )`, backtick, `>( )`), `mkfs`, `wipefs`, `dd of=` and `shred` on a
+classic device (`sd*`, `nvme*`, `mmcblk*`, `hd*`, `vd*`, `loop*`),
+writing to `/dev/*`, `find -delete`, `xargs` with a destructive command (with or
+without flags in the middle), pipe to an interpreter (`| sh`, `| python`…), `curl | sh`,
+`chmod/chown -R` on a system folder, `rm -r` on `/`, `/*`, `/home`, `~`,
 `$HOME`, `/boot`, `/etc`, `/usr`, `/var`, `/lib`, `/opt`, `/mnt`, `/media`,
-variável não resolvida, `.`/`..` e a home literal. Windows: `format`,
-`diskpart`, `cipher /w`, `vssadmin delete shadows`, `rd|rmdir /s` e `del /s`
-(flag em qualquer posição), `Remove-Item -Recurse` e o alias `ri` na raiz de
-drive, `C:\Windows`, `C:\Program Files` (inclui `C:\PROGRA~1`),
-`%USERPROFILE%` e home literal. A lista acima é o que está BLOQUEADO — padrão
-fora dela não tem garantia: antes de comando destrutivo incomum (disco fora
-do padrão, `/dev/mapper/…`, apagador exótico), confirme o alvo com o usuário
-NO CHAT. **Nunca tente contornar.**
+unresolved variable, `.`/`..` and the literal home. Windows: `format`,
+`diskpart`, `cipher /w`, `vssadmin delete shadows`, `rd|rmdir /s` and `del /s`
+(flag in any position), `Remove-Item -Recurse` and the `ri` alias at a drive
+root, `C:\Windows`, `C:\Program Files` (including `C:\PROGRA~1`),
+`%USERPROFILE%` and the literal home. The list above is what is BLOCKED — a pattern
+outside it has no guarantee: before an unusual destructive command (non-standard disk,
+`/dev/mapper/…`, exotic eraser), confirm the target with the user
+IN CHAT. **Never try to bypass it.**
 
-**Lei 5 — Token nenhum vaza.** Tokens vivem no `.env` do relay e vão ao
-usuário uma única vez, NO CHAT PRIVADO, **um bloco por máquina** (só o token
-daquela máquina). Nunca em repo, screenshot, log ou chat público. Token que
-apareceu em arquivo versionado é token QUEIMADO: gere outro
-(`openssl rand -hex 16`), troque no `.env` e reinstale na máquina. O `/status` é
-privado: responde 401 sem o header `x-ponte-admin` — a página do painel abre
-com tela de login (200), quem valida o token é a API por trás — e nada é
-revelado sem token, nem que as máquinas existem. O atalho `?admin=` saiu do ar (token em
-URL vira registro em log de gateway) — é só o header.
+**Law 5 — No token ever leaks.** Tokens live in the relay's `.env` and go to the
+user a single time, IN PRIVATE CHAT, **one block per machine** (only that
+machine's token). Never in a repo, screenshot, log or public chat. A token that
+appeared in a versioned file is a BURNED token: generate another one
+(`openssl rand -hex 16`), swap it in `.env` and reinstall on the machine. `/status` is
+private: it answers 401 without the `x-ponte-admin` header — the panel page opens
+with a login screen (200), whoever validates the token is the API behind it — and nothing is
+revealed without a token, not even that the machines exist. The `?admin=` shortcut is gone (a token in a
+URL ends up recorded in a gateway log) — it is header only.
 
-## 2. A ponte já está no ar?
+## 2. Is the bridge already up?
 
-Se outra sessão, outra IA ou outra plataforma já instalou a ponte, você não
-hospeda nada nem gera token: vá direto ao **Apêndice A** com a URL pública e o
-ADMIN_TOKEN que o usuário tiver. O resto deste capítulo é para quem está
-montando a ponte agora.
+If another session, another AI or another platform already installed the bridge, you do not
+host anything or generate a token: go straight to **Appendix A** with the public URL and the
+ADMIN_TOKEN the user has. The rest of this chapter is for whoever is
+setting up the bridge now.
 
-## 3. Preparar do zero — siga a sequência
+## 3. Prepare from scratch — follow the sequence
 
-Os passos abaixo são A ORDEM. Não pule; cada um valida o anterior.
+The steps below are THE ORDER. Do not skip; each one validates the previous one.
 
-### Passo 0 — Duas perguntas antes de tudo
+### Step 0 — Two questions before anything else
 
-1. **A ponte já existe?** (capítulo 2 — sim → Apêndice A e pare aqui.)
-2. **O PC do usuário é Windows ou Linux (qual distro)?** Os comandos mudam
-   completamente. Pergunte, nunca assuma.
-   **Diga assim:** "seu PC é Windows ou Linux? Se for Linux, qual distro
+1. **Does the bridge already exist?** (chapter 2 — yes → Appendix A and stop here.)
+2. **Is the user's PC Windows or Linux (which distro)?** The commands change
+   completely. Ask, never assume.
+   **Say it like this:** "is your PC Windows or Linux? If it is Linux, which distro
    (Ubuntu, Arch/CachyOS…)?"
 
-**O que o usuário vai fazer durante a instalação (anuncie logo):**
-> "Você vai colar 1 ou 2 blocos de comando que eu te mando; se for Windows e
-> o Node for instalado agora, fechar e abrir o PowerShell de novo no meio;
-> deixar a janela do agente aberta; e, quando eu estiver trabalhando aí,
-> apertar `s` ou `n` numa caixa que pode aparecer. No fim de cada tarefa uma
-> janela de relatório abre sozinha."
+**What the user will do during installation (announce it right away):**
+> "You will paste 1 or 2 command blocks I send you; if it is Windows and
+> Node is being installed now, close and reopen PowerShell again halfway
+> through; leave the agent window open; and, while I am working there,
+> press `s` or `n` in a box that may appear. At the end of each task a
+> report window opens by itself."
 
-### Passo 1 — Obtenha o repo e saiba o que é cada pasta
+### Step 1 — Get the repo and know what each folder is
 
 ```bash
-# ONDE: no seu servidor/VM
+# WHERE: on your server/VM
 git clone https://github.com/micsxnn/ponte-local.git
 ```
 
 ```
 ponte-local/
-├── SKILL.md            ← este arquivo (instruções para você, IA)
-├── agente/             ← LADO DO PC: agent.js (o agente inteiro), SKILL.md
-│                          (variante para IA dentro da máquina), LEIA-ME.md,
+├── SKILL.md            ← this file (instructions for you, AI)
+├── agente/             ← PC SIDE: agent.js (the whole agent), LEIA-ME.md,
 │                          rodar.sh, atualizar.sh, rodar.bat, watchdog.bat,
 │                          teste-trava.cjs
-├── relay/              ← LADO DO SERVIDOR: ponte-store.ts, api/<rota>/route.ts,
-│                          painel/, RESTAURAR.md (reconstruir o relay após
-│                          reset da VM de preview)
-└── operador/           ← CLI sua na VM: ponte.py, teste-pegar-mock.py
+├── relay/              ← SERVER SIDE: ponte-store.ts, api/<rota>/route.ts,
+│                          painel/, RESTAURAR.md (rebuild the relay after
+│                          a preview VM reset)
+└── operador/           ← your CLI on the VM: ponte.py, teste-pegar-mock.py
 ```
 
-### Passo 2 — Relay no ar
+### Step 2 — Relay up
 
-**Pré-requisitos do SERVIDOR** (onde você roda): Node.js 18+, `openssl`, e uma
-URL pública HTTPS (Passo 3). Python 3 é opcional (só para o `ponte.py`).
+**SERVER prerequisites** (where you run it): Node.js 18+, `openssl`, and a
+public HTTPS URL (Step 3). Python 3 is optional (only for `ponte.py`).
 
 ```bash
 # ONDE: no seu servidor/VM — crie o projeto e copie os arquivos do repo
@@ -261,7 +260,7 @@ CI=1 npx create-next-app@latest ponte-relay --typescript --app --no-eslint --src
 cd ponte-relay
 ```
 
-| Arquivo do repo             | Destino no projeto Next.js             |
+| Repo file                   | Destination in the Next.js project     |
 |-----------------------------|----------------------------------------|
 | `relay/ponte-store.ts`      | `src/lib/ponte-store.ts`               |
 | `relay/api/poll/route.ts`   | `src/app/api/ponte/poll/route.ts`      |
@@ -273,12 +272,12 @@ cd ponte-relay
 | `relay/painel/page.tsx`     | `src/app/page.tsx`                     |
 | `agente/agent.js`           | `download/ponte-agent/agent.js` (a rota `/api/ponte/download` serve este caminho) |
 
-**Next.js 16+:** edite `next.config.ts` e deixe `cacheComponents: false`
-(e remova `partialPrefetching: true` se existir) — senão as rotas quebram com
+**Next.js 16+:** edit `next.config.ts` and set `cacheComponents: false`
+(and remove `partialPrefetching: true` if it exists) — otherwise the routes break with
 *"Route segment config "dynamic" is not compatible"*.
 
-**Tokens: um por máquina, no `.env`** (o Next lê sozinho; nada hardcoded).
-Gere primeiro, cole depois — o `.env` não executa comando:
+**Tokens: one per machine, in `.env`** (Next reads it on its own; nothing hardcoded).
+Generate first, paste after — `.env` doesn't run commands:
 
 ```bash
 # ONDE: no seu servidor/VM — gere um valor por linha (copie cada saída)
@@ -294,45 +293,45 @@ PONTE_TOKEN_MAQUINA_1=cole-aqui-o-valor-gerado
 # PONTE_TOKEN_MAQUINA_2=cole-aqui-o-valor-gerado   ← só se houver 2ª máquina
 ```
 
-> **Hospedagem que apaga credencial de `.env`?** Algumas sandboxes/VMs de
-> plataforma fazem isso — o relay recarrega e as lanes caem (o "token que
-> some toda hora"). Nelas use o mecanismo **tokens eternos**: os tokens
-> moram num arquivo irmão `.env.ponte` (que essas plataformas ignoram) e são
-> **exportados no ambiente do processo** pelo `relay/iniciar-relay.sh` do
-> repo (ele sobe, espera e valida o relay; `--reiniciar` força). Nesse modo
-> o `.env` fica SEM `PONTE_*` de propósito — estado correto, não defeito:
-> NÃO re-adicione. Os comandos abaixo funcionam nos dois modos (o `grep`
-> consulta `.env` e `.env.ponte`).
+> **Hosting that wipes credentials from `.env`?** Some platform sandboxes/VMs
+> do this — the relay reloads and the lanes drop (the "token that
+> disappears all the time"). On those, use the **eternal tokens** mechanism: the tokens
+> live in a sibling file `.env.ponte` (which those platforms ignore) and are
+> **exported into the process environment** by the repo's `relay/iniciar-relay.sh`
+> (it brings it up, waits, and validates the relay; `--reiniciar` forces it). In this mode
+> `.env` stays WITHOUT `PONTE_*` on purpose — correct state, not a defect:
+> do NOT re-add them. The commands below work in both modes (the `grep`
+> queries `.env` and `.env.ponte`).
 
-Carregue o token de admin AGORA — os curls dos Passos 2, 3 e 5 usam
-`$PONTE_ADMIN_TOKEN` (exportar só no § 4 é tarde):
+Load the admin token NOW — the curls in Steps 2, 3, and 5 use
+`$PONTE_ADMIN_TOKEN` (exporting it only in § 4 is too late):
 
 ```bash
 # ONDE: no seu servidor/VM (na pasta do relay)
 export PONTE_ADMIN_TOKEN=$(grep -hE '^PONTE_ADMIN_TOKEN=' .env .env.ponte 2>/dev/null | head -n1 | cut -d= -f2-)
 ```
 
-**Regras do nome da lane (onde TODO agente se confunde — leia devagar):**
+**Lane name rules (where EVERY agent gets confused — read slowly):**
 
-- O nome da lane vem do **sufixo** da variável, em minúsculas:
-  `PONTE_TOKEN_MAQUINA_1` cria a lane `maquina_1`. Quer `escritorio`?
+- The lane name comes from the variable's **suffix**, in lowercase:
+  `PONTE_TOKEN_MAQUINA_1` creates the lane `maquina_1`. Want `escritorio`?
   `PONTE_TOKEN_ESCRITORIO`.
-- O sufixo só aceita **A-Z, 0-9 e `_`** — variável de ambiente NÃO aceita
-  hífen. Uma lane "maquina-1" nunca vai existir; a certa é `maquina_1`.
-- Teto de TAMANHO: a lane (sufixo em minúsculas) tem no máximo 32 caracteres —
-  sufixo maior é descartado EM SILÊNCIO no boot; sintoma: "lane sem token" com
-  a linha certa no `.env`.
-- Máquina nova = linha nova no `.env` (ou no `.env.ponte`, no modo tokens
-  eternos). Nunca o mesmo token em duas máquinas — a lane É a máquina.
-- Aliases legados que ainda valem (transição do token único):
+- The suffix only accepts **A-Z, 0-9, and `_`** — an environment variable does NOT accept
+  hyphens. A lane "maquina-1" will never exist; the right one is `maquina_1`.
+- SIZE ceiling: the lane (lowercase suffix) is at most 32 characters —
+  a longer suffix is discarded SILENTLY at boot; symptom: "lane sem token" with
+  the right line in `.env`.
+- New machine = new line in `.env` (or in `.env.ponte`, in eternal-tokens
+  mode). Never the same token on two machines — the lane IS the machine.
+- Legacy aliases that still work (transition from the single token):
   `PONTE_AGENT_TOKEN` → lane `netbook`; `PONTE_TEST_TOKEN` → lane `test`.
-- **Trocou ou criou token no `.env`? REINICIE o relay.** A lane nasce no boot;
-  sem restart o `/cmd` responde "lane sem token" e você vai achar que é erro
-  de digitação. (É para reiniciar que serve esta lista: token criado, token
-  trocado, máquina nova no `.env` — sempre restart.) No modo tokens eternos,
-  edite o `.env.ponte` e reinicie com `bash relay/iniciar-relay.sh --reiniciar`.
+- **Changed or created a token in `.env`? RESTART the relay.** The lane is born at boot;
+  without a restart `/cmd` answers "lane sem token" and you'll think it's a
+  typo. (That's what this list is for restarting: token created, token
+  changed, new machine in `.env` — always restart.) In eternal-tokens mode,
+  edit `.env.ponte` and restart with `bash relay/iniciar-relay.sh --reiniciar`.
 
-Suba o relay **já em background** (se a sessão morrer, a ponte cai):
+Bring the relay up **in the background right away** (if the session dies, the bridge falls):
 
 ```bash
 # ONDE: no seu servidor/VM
@@ -341,11 +340,11 @@ nohup npm run dev > relay.log 2>&1 &   # porta 3000 (ocupada? PORT=3001 npm run 
 bash relay/iniciar-relay.sh            # sobe com os tokens no ambiente do processo
 ```
 
-Subiu em outra porta? Troque o `3000` em TODOS os comandos seguintes — curls
-de validação, túnel do Passo 3 e exemplos do § 4 (o `PONTE_URL` do `ponte.py`
-também aponta para `http://127.0.0.1:3000` por padrão).
+Did it come up on another port? Swap `3000` in ALL the commands that follow — validation
+curls, the Step 3 tunnel, and the § 4 examples (the `ponte.py` `PONTE_URL`
+also points to `http://127.0.0.1:3000` by default).
 
-Valide **local**:
+Validate **locally**:
 
 ```bash
 # ONDE: no seu servidor/VM
@@ -357,24 +356,24 @@ curl -s -H "x-ponte-admin: $(grep -hE '^PONTE_ADMIN_TOKEN=' .env .env.ponte 2>/d
 # HTML 500? Veja o cacheComponents acima.
 ```
 
-O estado do relay persiste em `.ponte-estado.json` (fila pendente, últimos
-resultados, specs): editar arquivo/reiniciar o Next não amputa histórico, e a
-janela de "conectado" é de 45 s (soluço de rede não apaga a luz). Para escolher
-a pasta de estado em VPS/container: `PONTE_DATA_DIR`.
+Relay state persists in `.ponte-estado.json` (pending queue, latest
+results, specs): editing the file / restarting Next doesn't cut off history, and the
+"connected" window is 45 s (a network hiccup doesn't switch the light off). To choose
+the state folder on a VPS/container: `PONTE_DATA_DIR`.
 
-### Passo 3 — URL pública: descubra, valide, nunca adivinhe
+### Step 3 — Public URL: discover it, validate it, never guess
 
-O agente precisa de uma URL pública HTTPS que chegue ao relay. Descubra NESTA
-ordem — nunca teste candidatos inventados (URL errada = 404 e tempo queimado):
+The agent needs a public HTTPS URL that reaches the relay. Discover it in THIS
+order — never test invented candidates (wrong URL = 404 and wasted time):
 
-1. **Contexto da plataforma** (SÓ vale em preview de plataforma, tipo
-   z.ai/space-z): a URL é `https://preview-chat-<CHAT_ID>.space-z.ai/` — o
-   `CHAT_ID` vem no metadata de cada mensagem da conversa. Determinístico;
-   nada de adivinhar. Em VPS ou outra plataforma, pule direto para o 2 ou 3.
-2. **Variáveis de ambiente:** `env | grep -iE 'preview|url|host|domain|bot'`.
-3. **Pergunte ao usuário** — **Diga assim:** "me cola a URL de preview que
-   aparece aí no topo do navegador".
-4. **Plano B — túnel sem conta:**
+1. **Platform context** (ONLY valid in a platform preview, like
+   z.ai/space-z): the URL is `https://preview-chat-<CHAT_ID>.space-z.ai/` — the
+   `CHAT_ID` comes in the metadata of every message in the conversation. Deterministic;
+   no guessing. On a VPS or another platform, skip straight to 2 or 3.
+2. **Environment variables:** `env | grep -iE 'preview|url|host|domain|bot'`.
+3. **Ask the user** — **Say it like this:** "paste me the preview URL that
+   shows up at the top of your browser".
+4. **Plan B — tunnel without an account:**
 
 ```bash
 # ONDE: no seu servidor/VM — túnel em SEGUNDO plano (primeiro plano trava o shell)
@@ -385,11 +384,11 @@ grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' tunel.log | head -1
 # ngrok também serve; exige conta
 ```
 
-ATENCAO: A URL do trycloudflare **MUDA a cada execução do túnel**: caiu, a ponte
-cai — reerga e religue o agente com `--server NOVA_URL --save` (§ 6). Por
-isso, URL de plataforma ou domínio fixo vencem o túnel sempre.
+ATTENTION: The trycloudflare URL **CHANGES every time the tunnel runs**: if it drops, the bridge
+drops — bring it back up and reconnect the agent with `--server NOVA_URL --save` (§ 6). That's
+why a platform URL or fixed domain always beats the tunnel.
 
-Valide local E público num bloco só (mesmo JSON nos dois = roteamento OK):
+Validate local AND public in a single block (same JSON in both = routing OK):
 
 ```bash
 # ONDE: no seu servidor/VM
@@ -398,51 +397,51 @@ curl -s https://URL_DA_PONTE/api/ponte/status   -H "x-ponte-admin: $PONTE_ADMIN_
 # ambas sem header → 401. Local ok + público 404 = problema de roteamento/gateway.
 ```
 
-**Portão do Passo 3 — atravesse só com as 3 PROVAS:**
+**Step 3 gate — cross it only with all 3 PROOFS:**
 
-1. `curl` LOCAL devolve JSON `ok:true`;
-2. `curl` PÚBLICO devolve o MESMO JSON;
-3. `curl -fsS https://URL_DA_PONTE/api/ponte/download | head -c 40` devolve
-   **JavaScript** (começa com `const`/`#!`…), NÃO um JSON de erro — JSON de
-   erro aqui = faltou copiar `agente/agent.js → download/ponte-agent/`
-   (tabela do Passo 2).
+1. `curl` LOCAL returns JSON `ok:true`;
+2. `curl` PUBLIC returns the SAME JSON;
+3. `curl -fsS https://URL_DA_PONTE/api/ponte/download | head -c 40` returns
+   **JavaScript** (starts with `const`/`#!`…), NOT an error JSON — an error JSON
+   here = you forgot to copy `agente/agent.js → download/ponte-agent/`
+   (Step 2 table).
 
-Sem as três, o agente do usuário vai pollar para o nada — ou instalar um
-`agent.js` que nem é JavaScript.
+Without all three, the user's agent will poll into the void — or install an
+`agent.js` that isn't even JavaScript.
 
-### Passo 4 — Instalar o agente NA MÁQUINA do usuário
+### Step 4 — Install the agent ON the user's MACHINE
 
-**Duas formas. Entregue o `npx` (forma A) — é o caminho oficial, não instala
-nada e não depende de a IA montar bloco nenhum.**
+**Two ways. Deliver the `npx` (way A) — it's the official path, installs
+nothing, and doesn't depend on the AI assembling any block.**
 
-#### Forma A — `npx` (oficial, recomendada)
+#### Way A — `npx` (official, recommended)
 
-O agente é o pacote npm `ponte-local`. O `npx` baixa e roda na hora:
+The agent is the npm package `ponte-local`. `npx` downloads and runs it on the spot:
 
 ```bash
 npx ponte-local start --server https://URL_DA_PONTE --token TOKEN_DA_MAQUINA_X --auto --save
 ```
 
-- Na primeira vez, se rodar **sem** `--server`/`--token`, o `npx` pergunta a
-  URL e o token no terminal e salva a config.
-- Das próximas vezes é só `npx ponte-local start`.
-- `npx ponte-local help` mostra todas as opções (e os dois lados).
-- Os dados (config, log, relatório, SKILL.md baixada) ficam em
-  `~/ponte-agent/` — **fora** do pacote, porque o cache do `npx` é efêmero.
-  `PONTE_HOME` muda esse lugar.
+- The first time, if run **without** `--server`/`--token`, `npx` asks for the
+  URL and the token in the terminal and saves the config.
+- Next times, just `npx ponte-local start`.
+- `npx ponte-local help` shows all the options (and both sides).
+- The data (config, log, report, downloaded SKILL.md) live in
+  `~/ponte-agent/` — **outside** the package, because the `npx` cache is ephemeral.
+  `PONTE_HOME` changes that location.
 
-**Diga assim:** "copia e cola esse comando no terminal. Ele baixa o
-programinha e já conecta. Na próxima vez é só `npx ponte-local start`."
+**Say it like this:** "copy and paste this command in the terminal. It downloads the
+little program and connects right away. Next time, just `npx ponte-local start`."
 
-#### Forma B — manual (sem `npx`)
+#### Way B — manual (without `npx`)
 
-Só se o usuário disser que **não** pode usar `npx` (ou não tem internet para
-baixar o pacote): baixe o `agent.js` e rode com `node` — bloco de entrega
-logo abaixo.
+Only if the user says they **can't** use `npx` (or have no internet to
+download the package): download `agent.js` and run it with `node` — delivery block
+right below.
 
-**Pré-requisitos no PC do usuário:** Node.js 18+ e um terminal. Confira/instale:
+**Prerequisites on the user's PC:** Node.js 18+ and a terminal. Check/install:
 
-| SO/Distro     | Comando para instalar |
+| OS/Distro     | Command to install |
 |---------------|-----------------------|
 | Windows 10/11 | `winget install OpenJS.NodeJS.LTS` (ou nodejs.org) — `curl.exe` já vem no sistema |
 | Arch/CachyOS  | `sudo pacman -S --needed nodejs curl` |
@@ -450,15 +449,15 @@ logo abaixo.
 | Fedora        | `sudo dnf install -y nodejs curl` |
 | openSUSE      | `sudo zypper install -y nodejs20 curl` |
 
-Verificação: `node --version` (≥ 18). **Diga assim:** "seu PC precisa do
-Node; cola isso no terminal, demora ~1 min."
+Check: `node --version` (≥ 18). **Say it like this:** "your PC needs
+Node; paste this in the terminal, it takes ~1 min."
 
-**OPCIONAL — só se a IA quiser tirar print da tela** (`screenshot` /
-`screenshot_window`): o resto do agente é zero-dependências, mas a captura
-precisa de uma ferramenta que a distro já traz. No Windows não é preciso
-nada (PowerShell + System.Drawing são nativos). No Linux:
+**OPTIONAL — only if the AI wants to take a screenshot** (`screenshot` /
+`screenshot_window`): the rest of the agent is zero-dependency, but capture
+needs a tool the distro already ships. On Windows nothing is needed
+(PowerShell + System.Drawing are native). On Linux:
 
-| Sessão | Pacote | Janela por título? |
+| Session | Package | Window by title? |
 |--------|---------|--------------------|
 | X11 | `imagemagick` (+ `xdotool`) | sim |
 | X11 | `scrot` ou `maim` | não (só tela inteira) |
@@ -473,206 +472,208 @@ sudo apt install -y imagemagick xdotool        # Debian/Ubuntu
 sudo dnf install -y ImageMagick xdotool        # Fedora
 ```
 
-ATENCAO: **No Wayland** o compositor não expõe as janelas de forma genérica: a
-`screenshot_window` captura a janela **em foco** e avisa em `janela.aviso`.
-No X11 e no Windows a janela pedida é capturada exata.
+ATTENTION: **On Wayland** the compositor doesn't expose windows generically: the
+`screenshot_window` captures the window **in focus** and warns in `janela.aviso`.
+On X11 and Windows the requested window is captured exactly.
 
-**REGRA DA IA — a captura depende do usuário instalar uma ferramenta.** As
-ações `screenshot`/`screenshot_window` usam o que a distro tem; se a ação
-voltar com "Não consegui capturar a tela" (ferramenta ausente), a IA **DEVE**:
+**AI RULE — capture depends on the user installing a tool.** The
+`screenshot`/`screenshot_window` actions use whatever the distro has; if the action
+comes back with "Não consegui capturar a tela" (missing tool), the AI **MUST**:
 
-1. **perguntar ao usuário** qual a distro e a sessão gráfica
-   (`echo $XDG_SESSION_TYPE` → `x11` ou `wayland`);
-2. **mandar o comando de instalação** da tabela acima (NUNCA inventar
-   pacote: `import` é do `imagemagick`, `scrot` é do `scrot`);
-3. **esperar a instalação** e só então repetir a ação;
-4. **nunca** contornar com `run_command` e **nunca** dizer que capturou
-   sem ter capturado.
+1. **ask the user** which distro and graphics session
+   (`echo $XDG_SESSION_TYPE` → `x11` or `wayland`);
+2. **send the install command** from the table above (NEVER invent a
+   package: `import` comes from `imagemagick`, `scrot` comes from `scrot`);
+3. **wait for the install** and only then repeat the action;
+4. **never** work around it with `run_command` and **never** say it captured
+   when it didn't.
 
-Ofereça caminho sem print: "se preferir não instalar nada, eu sigo sem
-tirar print — funciona igual".
+Offer a no-screenshot path: "if you'd rather not install anything, I'll carry on
+without taking screenshots — it works the same".
 
-### O agente e a skill se atualizam sozinhos
+### The agent and the skill update themselves
 
-**A skill** (pacote inteiro, não só um arquivo)
+**The skill** (whole package, not just one file)
 
-A skill é um **PACOTE** de arquivos, não um `.md` solto. O repo publica um
-**manifesto** (`skill-manifest.json`) que lista tudo o que deve estar na
-máquina do usuário:
+The skill is a **PACKAGE** of files, not a loose `.md`. The repo publishes a
+**manifest** (`skill-manifest.json`) that lists everything that must be in
+the user's machine:
 
-- `SKILL.md` — a spec que você (a IA) lê
-- `agente/SKILL.md` — a variante para a IA dentro da máquina
-- `agente/LEIA-ME.md` — o manual do usuário
-- `skill/**` — qualquer recurso novo que o repo adicione
+- `SKILL.md` — the spec that you (the AI) read - `agente/LEIA-ME.md` — the user manual -
+`skill/**` — any new resource the repo adds
 
-**Quem atualiza:**
-- **O agente** (na máquina do usuário) baixa o pacote inteiro sozinho, no boot
-  e a cada 60 s. Arquivo **novo** da skill chega sem precisar mudar código:
-  o manifesto é a fonte da verdade.
-- **O usuário** pode forçar a qualquer momento: `npx ponte-local update`
-  (baixa o agente novo + o pacote inteiro da skill, inclusive arquivos novos).
+**Who updates:** - **The agent** (on the user's machine) downloads the whole
+package by itself, at boot and every 60 s. A **new** skill file arrives without
+needing to change code: the manifest is the source of truth. - **The user** can
+force it at any time: `npx ponte-local update` (downloads the new agent + the
+whole skill package, including new files).
 
-**Quando o pacote muda, o que o usuário vê** (no terminal dele, sem entender
-de manifesto):
+**When the package changes, what the user sees** (in their terminal, without
+understanding manifests):
 
 ```
   ┌──────────────────────────────────────────────┐
-  │  Skill atualizada: v4.3.0 -> v4.4.0          │
+  │  Skill updated: v4.3.0 -> v4.4.0             │
   └──────────────────────────────────────────────┘
-    4 arquivo(s) atualizado(s) (incluindo 2 novo(s))
-    A IA ja usa a versao nova. Nada a fazer.
+    4 file(s) updated (including 2 new)
+    The AI already uses the new version. Nothing to do.
 ```
 
-**Quando o usuário dispara `skill_update` pela IA**, a resposta traz a
-versão antiga, a nova e a lista de arquivos que entraram/saíram.
+**When the user triggers `skill_update` through the AI**, the response includes
+the old version, the new one, and the list of files that came in/went out.
 
-**O `agent.js` também se atualiza sozinho** (v1.19.0): a cada 30 min o agente
-checa se há versão nova no repo, baixa, valida com `node --check` e a deixa
-pronta (`agent.novo.js`). No **próximo boot** ela entra em vigor, com o
-arquivo anterior guardado como `agent.js.bak`. O agente não se troca em
-execução (seria perigoso) — ele avisa no terminal:
+**`agent.js` also updates itself** (v1.19.0): every 30 min the agent checks
+whether there is a new version in the repo, downloads it, validates it with
+`node --check` and leaves it ready (`agent.novo.js`). On the **next boot** it
+takes effect, with the previous file saved as `agent.js.bak`. The agent does not
+swap itself while running (that would be dangerous) — it warns in the terminal:
 
 ```
   ┌──────────────────────────────────────────────┐
-  │  Nova versao do agente: v1.20.3              │
+  │  New agent version: v1.20.3                  │
   └──────────────────────────────────────────────┘
-    Baixada e validada. Reinicie o agente para usar.
+    Downloaded and validated. Restart the agent to use it.
 ```
 
-Tudo isso é **Node puro** (sem shell, sem `bash`, sem `curl`), então funciona
-igual no Linux (qualquer distro), no Windows, no macOS e no Termux. Se o
-usuário estiver rodando do cache do `npx`, o próprio `npx` já resolve a versão
-nova do npm — o agente avisa e não mexe no cache.
+All of this is **pure Node** (no shell, no `bash`, no `curl`), so it works the
+same on Linux (any distro), on Windows, on macOS and on Termux. If the user is
+running from the `npx` cache, `npx` itself already resolves the new version from
+npm — the agent warns and does not touch the cache.
 
-### Digitar no teclado — o agente PRECISA ENSINAR o usuário a instalar
+### Typing on the keyboard — the agent MUST TEACH the user to install
 
-As ações `keyboard_type` e `keyboard_key` **não funcionam sozinhas**: elas
-dependem de uma ferramenta de injeção de teclado que o sistema precisa ter.
-O resto do agente é zero-dependências, mas o teclado não é.
+The actions `keyboard_type` and `keyboard_key` **do not work on their own**:
+they depend on a keyboard injection tool that the system needs to have. The rest
+of the agent is zero-dependency, but the keyboard is not.
 
-**REGRA:** se a ação voltar com erro de "ferramenta ausente" (ou "Não consegui
-digitar"), a IA **DEVE** pedir ao usuário para instalar — nunca fingir que
-digitou, nunca contornar com `run_command`.
+**RULE:** if the action returns a "missing tool" error (or "I couldn't type"),
+the AI **MUST** ask the user to install it — never pretend it typed, never work
+around it with `run_command`.
 
-| Onde | Precisa de | Comando |
+| Where | Needs | Command |
 |------|-----------|---------|
-| **Windows** | nada | PowerShell + SendInput já vêm no sistema |
+| **Windows** | nothing | PowerShell + SendInput already come with the system |
 | **Linux Wayland** | `ydotool` | `sudo pacman -S --needed ydotool` + `sudo usermod -aG input $USER` (relogin) |
 | **Linux X11** | `xdotool` | `sudo pacman -S --needed xdotool` |
 | **macOS** | `cliclick` | `brew install cliclick` |
-| **Termux** | `input` do Android | requer aparelho rooteado (INJECT_EVENTS) |
+| **Termux** | Android `input` | requires a rooted device (INJECT_EVENTS) |
 
-**Como descobrir a sessão gráfica** (X11 ou Wayland) — peça para o usuário
-rodar:
+**How to find out the graphical session** (X11 or Wayland) — ask the user to
+run:
 
 ```bash
 echo $XDG_SESSION_TYPE
 ```
 
-**Diga assim ao usuário:** "para eu digitar no seu teclado, seu sistema
-precisa de uma ferramenta de injeção — no seu caso é `sudo pacman -S --needed
-ydotool`. É do sistema, não mexe em nada seu. Quer que eu instale?"
+**Say it like this to the user:** "for me to type on your keyboard, your system
+needs an injection tool — in your case it's `sudo pacman -S --needed ydotool`.
+It's part of the system, it doesn't touch anything of yours. Want me to install
+it?"
 
-ATENÇÃO: **A TRAVA CONTINUA VALENDO PARA O TECLADO.** Digitar `rm -rf /` num
-terminal é tão destrutivo quanto executar — e é recusado do mesmo jeito. O
-agente mantém um **buffer da linha do prompt**: o que a IA digita vai
-acumulando e a trava olha a linha inteira. Se a linha virar destrutiva, a
-digitação é recusada na hora.
+ATTENTION: **THE LOCK STILL APPLIES TO THE KEYBOARD.** Typing `rm -rf /` in a
+terminal is just as destructive as executing it — and it is refused the same
+way. The agent keeps a **buffer of the prompt line**: what the AI types
+accumulates and the lock looks at the whole line. If the line becomes
+destructive, the typing is refused on the spot.
 
-ATENÇÃO: **COLAR É BLOQUEADO** (`ctrl+v`, `shift+insert`, `ctrl+insert`):
-o conteúdo colado não passaria pela trava. A IA tem que **digitar** o texto,
-nunca colar.
+ATTENTION: **PASTING IS BLOCKED** (`ctrl+v`, `shift+insert`, `ctrl+insert`):
+pasted content would not pass through the lock. The AI has to **type** the text,
+never paste it.
 
-ATENÇÃO: **TAB É BLOQUEADO**: no shell ele *completa* o comando, e a trava
-nunca veria o resultado da completion. A IA digita o caminho inteiro.
+ATTENTION: **TAB IS BLOCKED**: in the shell it *completes* the command, and the
+lock would never see the result of the completion. The AI types the whole path.
 
-ATENÇÃO: **ATALHOS DESTRUTIVOS SÃO BLOQUEADOS**: `alt+f4` (fecha a janela e
-perde trabalho não salvo), `ctrl+alt+delete`, `ctrl+shift+delete`,
-`super+r`, `super+q`, `super+l`, `ctrl+w`.
+ATTENTION: **DESTRUCTIVE SHORTCUTS ARE BLOCKED**: `alt+f4` (closes the window
+and loses unsaved work), `ctrl+alt+delete`, `ctrl+shift+delete`, `super+r`,
+`super+q`, `super+l`, `ctrl+w`.
 
-ATENÇÃO: **O TECLADO EXIGE O MODO HABILITADO** — igual ao `run_command`. No modo
-supervisionado, o usuário aprova **cada digitação** com `s`/`N` no terminal
-dele (60 s). No autônomo, vai direto, com a trava ativa.
+ATTENTION: **THE KEYBOARD REQUIRES THE MODE ENABLED** — same as `run_command`.
+In supervised mode, the user approves **each keystroke** with `s`/`N` in their
+terminal (60 s). In autonomous mode, it goes straight through, with the lock
+active.
 
-ATENÇÃO: **O AGENTE NÃO SABE EM QUE APP VAI DIGITAR** (terminal? editor? caixa
-de senha?). A trava presume um prompt de shell. Antes de digitar em algo
-sensível, a IA deve **ler a tela** (`screenshot`) para saber o que é.
+ATTENTION: **THE AGENT DOESN'T KNOW WHICH APP IT WILL TYPE INTO** (terminal?
+editor? password box?). The lock assumes a shell prompt. Before typing into
+something sensitive, the AI must **read the screen** (`screenshot`) to know what
+it is.
 
-### Mexer no mouse — o agente PRECISA ENSINAR o usuário a instalar
+### Moving the mouse — the agent MUST TEACH the user to install
 
-As ações `mouse_move`, `mouse_click`, `mouse_scroll`, `mouse_drag` e
-`mouse_position` **não funcionam sozinhas**: elas dependem de uma ferramenta
-de controle do mouse que o sistema precisa ter. O resto do agente é
-zero-dependências, mas o mouse não é.
+The actions `mouse_move`, `mouse_click`, `mouse_scroll`, `mouse_drag` and
+`mouse_position` **do not work on their own**: they depend on a mouse control
+tool that the system needs to have. The rest of the agent is zero-dependency,
+but the mouse is not.
 
-**REGRA:** se a ação voltar com erro de "ferramenta ausente" (ou "Não consegui
-... no mouse"), a IA **DEVE** pedir ao usuário para instalar — nunca fingir
-que mexeu no mouse, nunca contornar com `run_command`.
+**RULE:** if the action returns a "missing tool" error (or "I couldn't ... the
+mouse"), the AI **MUST** ask the user to install it — never pretend it moved the
+mouse, never work around it with `run_command`.
 
-| Onde | Precisa de | Comando |
+| Where | Needs | Command |
 |------|-----------|---------|
-| **Windows** | nada | PowerShell + user32 já vêm no sistema |
+| **Windows** | nothing | PowerShell + user32 already come with the system |
 | **Linux X11** | `xdotool` | `sudo pacman -S --needed xdotool` |
-| **Linux Wayland** | `ydotool` ou `dotool` | `sudo pacman -S --needed ydotool` + `sudo usermod -aG input $USER` (relogin) + `systemctl --user enable --now ydotool` |
+| **Linux Wayland** | `ydotool` or `dotool` | `sudo pacman -S --needed ydotool` + `sudo usermod -aG input $USER` (relogin) + `systemctl --user enable --now ydotool` |
 | **Termux** | `termux-api` | `pkg install termux-api` |
 | **macOS** | `cliclick` | `brew install cliclick` |
 
-**Como descobrir a sessão gráfica** (X11 ou Wayland) — peça para o usuário
-rodar:
+**How to find out the graphical session** (X11 or Wayland) — ask the user to
+run:
 
 ```bash
 echo $XDG_SESSION_TYPE
 ```
 
-ATENCAO: **No Wayland o `xdotool` NÃO serve**: ele mexe só no cursor do XWayland
-(aplicativos X11), não no cursor real do compositor. O agente tenta o
-`ydotool` primeiro e, se cair no `xdotool`, a resposta vem com `aviso` —
-**a IA DEVE ler esse aviso** e, se ele estiver lá, avisar o usuário de que o
-mouse não vai ser controlado de verdade.
+ATTENTION: **On Wayland `xdotool` does NOT work**: it only moves the XWayland
+cursor (X11 apps), not the compositor's real cursor. The agent tries `ydotool`
+first and, if it falls back to `xdotool`, the response comes with an `aviso` —
+**the AI MUST read that warning** and, if it is there, tell the user that the
+mouse will not really be controlled.
 
-**Diga assim ao usuário:** "para eu mexer no seu mouse, seu sistema precisa
-de uma ferramenta de controle — no seu caso é `sudo pacman -S --needed
-xdotool`. É do sistema, não mexe em nada seu. Quer que eu instale?"
+**Say it like this to the user:** "for me to move your mouse, your system needs
+a control tool — in your case it's `sudo pacman -S --needed xdotool`. It's part
+of the system, it doesn't touch anything of yours. Want me to install it?"
 
-ATENCAO: **CLIQUE É AÇÃO DE CONSEQUÊNCIA.** Um clique pode apertar "Apagar",
-"Confirmar", "Finalizar compra", "Enviar". Antes de clicar, a IA **tem que
-ler a tela** (`screenshot`) para saber o que está sob o cursor, e quando o
-alvo for destrutivo ou irreversível, **confirmar com o usuário no chat**.
+ATTENTION: **A CLICK IS A CONSEQUENTIAL ACTION.** A click can press "Delete",
+"Confirm", "Complete purchase", "Send". Before clicking, the AI **has to read
+the screen** (`screenshot`) to know what is under the cursor, and when the
+target is destructive or irreversible, **confirm with the user in the chat**.
 
-ATENCAO: **Windows: Node instalado AGORA? Feche TODAS as janelas do PowerShell e
-abra uma NOVA antes de seguir.** O PATH novo não entra em janelas que já
-estavam abertas — na janela velha, `node agent.js` devolve "o termo node não
-é reconhecido". **Diga assim:** "fechou todas as janelas do PowerShell? abre
-uma nova, aí sim cola o bloco abaixo".
+ATTENTION: **Windows: Node just installed? Close ALL PowerShell windows and open
+a NEW one before continuing.** The new PATH doesn't enter windows that were
+already open — in the old window, `node agent.js` returns "the term node is not
+recognized". **Say it like this:** "did you close all the PowerShell windows?
+open a new one, and only then paste the block below".
 
-**O BLOCO DE ENTREGA (modelo canônico — único do arquivo).** Um bloco POR
-máquina, com URL e token JÁ preenchidos por você; o usuário só copia, cola e
-roda (não digita token, não abre página, não preenche placeholder). Antes de
-mandar, releia o bloco: TODO placeholder (`URL_DA_PONTE`, `TOKEN_DA_MAQUINA_X`)
-tem que ter virado valor real — bloco com placeholder literal instala um
-agente morto. O bloco instala em modo **autônomo** (`--auto`): você executa
-comandos direto, com a trava anticatástrofe ativa — o usuário pode trocar o
-modo depois (§ 4.4), e a Lei 3 continua valendo.
+**THE DELIVERY BLOCK (canonical model — the only one in the file).** One block
+PER machine, with URL and token ALREADY filled in by you; the user just copies,
+pastes and runs (doesn't type a token, doesn't open a page, doesn't fill in a
+placeholder). Before sending, reread the block: EVERY placeholder
+(`URL_DA_PONTE`, `TOKEN_DA_MAQUINA_X`) must have become a real value — a block
+with a literal placeholder installs a dead agent. The block installs in
+**autonomous** mode (`--auto`): you execute commands directly, with the
+anti-catastrophe lock active — the user can change the mode later (§ 4.4), and
+Law 3 still applies.
 
-**FORMA A — `npx` (entregue ESTE).** Funciona em Linux, macOS, Windows e
-Termux — é o mesmo comando nos quatro:
+**FORM A — `npx` (deliver THIS one).** Works on Linux, macOS, Windows and Termux
+— it's the same command on all four:
 
 ```bash
-# ONDE: no PC DO USUÁRIO (Linux/macOS/Windows/Termux) — copie TUDO, cole, Enter
+# WHERE: on the USER'S PC (Linux/macOS/Windows/Termux) — copy EVERYTHING, paste, Enter
 npx ponte-local start --server "URL_DA_PONTE" --token "TOKEN_DA_MAQUINA_X" --auto --save
 ```
 
-Checklist ANTES de entregar: a URL é a PÚBLICA (não localhost), o token é o
-da lane certa, quem roda é a máquina certa.
-**Diga assim:** "copia tudo, cola e Enter. O token aí é só da tua máquina —
-não compartilha. Deixa essa janela aberta: é por ela que eu trabalho; fechou,
-meu acesso cai (depois é só rodar `npx ponte-local start` de novo)."
+Checklist BEFORE delivering: the URL is the PUBLIC one (not localhost), the
+token is the right lane's, the machine running it is the right one. **Say it
+like this:** "copy everything, paste and Enter. The token there is only for your
+machine — don't share it. Leave this window open: it's through it that I work;
+if you close it, my access drops (afterwards just run `npx ponte-local start`
+again)."
 
-**FORMA B — manual (só se o usuário não puder usar `npx`).** Baixa o
-`agent.js` e roda com `node`:
+**FORM B — manual (only if the user can't use `npx`).** Downloads `agent.js` and
+runs it with `node`:
 
 ```bash
-# ONDE: no PC DO USUÁRIO (Linux/macOS/Termux) — copie TUDO, cole, Enter
+# WHERE: on the USER'S PC (Linux/macOS/Termux) — copy EVERYTHING, paste, Enter
 mkdir -p ~/ponte-agent; cd ~/ponte-agent
 curl -fsSL "URL_DA_PONTE/api/ponte/download" -o agent.js
 node agent.js --server "URL_DA_PONTE" --token TOKEN_DA_MAQUINA_X --auto --save
@@ -680,146 +681,146 @@ node agent.js
 ```
 
 ```powershell
-# ONDE: no PC DO USUÁRIO (Windows PowerShell — curl.exe COM a extensão)
+# WHERE: on the USER'S PC (Windows PowerShell — curl.exe WITH the extension)
 mkdir "$HOME\ponte-agent" -Force; cd "$HOME\ponte-agent"
 curl.exe -fso agent.js "URL_DA_PONTE/api/ponte/download"
 node agent.js --server "URL_DA_PONTE" --token TOKEN_DA_MAQUINA_X --auto --save
 node agent.js
 ```
 
-Nas duas formas a config cai em `~/ponte-agent/ponte.config.json` — dá para
-trocar de uma para a outra sem reconfigurar nada. Onde o repo é público, a
-alternativa de download é
-`curl -fso agent.js https://raw.githubusercontent.com/micsxnn/ponte-local/main/agente/agent.js`.
+In both forms the config lands in `~/ponte-agent/ponte.config.json` — you can
+switch from one to the other without reconfiguring anything. Where the repo is
+public, the download alternative is `curl -fso agent.js
+https://raw.githubusercontent.com/micsxnn/ponte-local/main/agente/agent.js`.
 
-Notas por plataforma (o resto é igual):
+Notes per platform (the rest is the same):
 
-- **Windows — dia a dia:** caminhos absolutos são `C:\Users\usuario\...`. O
-  `rodar.bat` (duplo clique) desliga o QuickEdit do console e loga em
-  `ponte-agent.log` — clique acidental dentro da janela NÃO congela mais o
-  node. O `watchdog.bat` religa sozinho se o agente morrer (confere a cada
-  30 s). Ambos vêm na pasta `agente/` do repo — baixe e envie com
-  `write_binary` se o usuário quiser usá-los. Se um comando precisar de
-  admin, o usuário fecha o agente e reabre o PowerShell com "Executar como
-  administrador" (a decisão é fisicamente dele).
-- **Termux (Android):** lane própria, token próprio:
+- **Windows — day to day:** absolute paths are `C:\Users\usuario\...`. The
+`rodar.bat` (double click) turns off the console's QuickEdit and logs to
+`ponte-agent.log` — an accidental click inside the window no longer freezes
+node. The `watchdog.bat` restarts it by itself if the agent dies (checks every
+30 s). Both come in the repo's `agente/` folder — download and send them with
+`write_binary` if the user wants to use them. If a command needs admin, the user
+closes the agent and reopens PowerShell with "Run as administrator" (the
+decision is physically theirs). - **Termux (Android):** its own lane, its own
+token:
 
 ```bash
-# ONDE: no TERMIUX do usuário — copie TUDO, cole, Enter
+# WHERE: in the user's TERMUX — copy EVERYTHING, paste, Enter
 pkg update -y && pkg install -y nodejs-lts
-termux-setup-storage   # ATENCAO: VAI APARECER UM PEDIDO DE PERMISSÃO DO ANDROID: aceite
+termux-setup-storage   # ATTENTION: AN ANDROID PERMISSION REQUEST WILL APPEAR: accept it
 termux-wake-lock
 npx ponte-local start --server "URL_DA_PONTE" --token TOKEN_DO_APARELHO --auto --save
 ```
 
-(O Termux não tem `npx` por padrão: se der "comando não encontrado", use a
-forma manual — `mkdir -p ~/ponte-agent`, baixe o `agent.js` e rode
-`node ~/ponte-agent/agent.js --server ... --token ... --auto --save`.)
+(Termux doesn't have `npx` by default: if you get "command not found", use the
+manual form — `mkdir -p ~/ponte-agent`, download `agent.js` and run `node
+~/ponte-agent/agent.js --server ... --token ... --auto --save`.)
 
-  **Diga assim (Termux):** "no meio vai aparecer um pedido de permissão de
-  acesso aos arquivos do Android — toca em PERMITIR". Mantenha vivo:
-  `termux-wake-lock` antes de religar, Termux FORA da otimização de bateria
-  (Ajustes → bateria sem restrição) e a sessão aberta — o Android mata
-  processo em segundo plano. O `run_command` resolve o bash sozinho; com o
-  pacote Termux:API (`pkg install termux-api` + app do F-Droid) funcionam
-  `termux-battery-status`, `termux-notification`, `termux-toast`,
-  `termux-camera-photo` e `am start` para abrir apps; o armazenamento fica em
-  `~/storage/shared`. O relatório não abre app: fica em
-  `~/ponte-agent/relatorio-ponte.txt` (`cat` ou `termux-open`).
+  **Say it like this (Termux):** "in the middle an Android permission request to
+  access the files will appear — tap ALLOW". Keep it alive: `termux-wake-lock`
+  before reconnecting, Termux OUTSIDE battery optimization (Settings → battery
+  without restriction) and the session open — Android kills background
+  processes. `run_command` resolves bash by itself; with the Termux:API package
+  (`pkg install termux-api` + F-Droid app) `termux-battery-status`,
+  `termux-notification`, `termux-toast`, `termux-camera-photo` and `am start`
+  work to open apps; storage is in `~/storage/shared`. The report doesn't open
+  an app: it stays in `~/ponte-agent/relatorio-ponte.txt` (`cat` or
+  `termux-open`).
 
-### Passo 5 — Validar a conexão e ativar
+### Step 5 — Validate the connection and activate
 
 ```bash
-# ONDE: no seu servidor/VM
+# WHERE: on your server/VM
 curl -s https://URL_DA_PONTE/api/ponte/status -H "x-ponte-admin: $PONTE_ADMIN_TOKEN"
-# lanes.<lane>.conectado:true + agentInfo.maquina = a máquina está na ponte
+# lanes.<lane>.conectado:true + agentInfo.maquina = the machine is on the bridge
 ```
 
-Depois de `conectado:true`, mande um `ping` (§ 4.2): ele traz as specs e o
-estado do modo. Então aplique a **Lei 3** (pergunta do modo deus no chat).
-Instalação pronta — daqui em diante é o dia a dia.
+After `conectado:true`, send a `ping` (§ 4.2): it brings the specs and the mode
+state. Then apply **Law 3** (the god mode question in the chat). Installation
+done — from here on it's the day to day.
 
-## 4. Operar
+## 4. Operate
 
-### 4.1 Mandar comando e ler resultado
+### 4.1 Send a command and read the result
 
 ```bash
-# ONDE: no seu servidor/VM (ou onde você estiver — é API HTTP pura)
+# WHERE: on your server/VM (or wherever you are — it's pure HTTP API)
 export PONTE_URL=https://URL_DA_PONTE
 export PONTE_ADMIN_TOKEN=o-token-de-admin
-
-# enfileira — diga A QUAL MÁQUINA (lane, veja no /status)
-# resposta: {"ok":true,"id":77,"lane":"maquina_1"}
+# enqueue — say WHICH MACHINE (lane, see /status)
+# response: {"ok":true,"id":77,"lane":"maquina_1"}
 curl -s -X POST $PONTE_URL/api/ponte/cmd \
   -H "x-ponte-admin: $PONTE_ADMIN_TOKEN" -H "Content-Type: application/json" \
   -d '{"lane":"maquina_1","action":"ping","args":{}}'
 
-# leia desde id-1; o lastId da resposta é o seu próximo since
+# read from id-1; the response's lastId is your next since
 curl -s "$PONTE_URL/api/ponte/results?since=76&lane=maquina_1" \
   -H "x-ponte-admin: $PONTE_ADMIN_TOKEN"
 ```
 
-`results?since=X` devolve `{"ok":true,"results":[...],"lastId":M}` — no máximo
-**100 resultados por chamada**; com `&lane=<nome>` filtra a máquina, sem lane
-devolve todas. Resultado vazio: o agente ainda não pollou (releia em 3–5 s) ou
-está offline (`conectado:false` — **Diga assim:** "fecha e abre de novo o
-programinha aí, ele parece ter desconectado").
+`results?since=X` returns `{"ok":true,"results":[...],"lastId":M}` — at most
+**100 results per call**; with `&lane=<name>` it filters by machine, without a
+lane it returns all of them. Empty result: the agent hasn't polled yet (read
+again in 3–5 s) or is offline (`conectado:false` — **Say it like this:** "close
+and reopen the little program there, it looks like it disconnected").
 
-**Duas ou mais máquinas na mesma tarefa:** use `&lane=<nome>` no `/results` e
-guarde um `since` POR lane (variável `SINCE_MAQUINA_1=…`, `SINCE_MAQUINA_2=…`).
-O campo `lane` vem dentro de cada resultado para conferência. O `ponte.py`
-resolve isso sozinho (baseline por lane).
+**Two or more machines on the same task:** use `&lane=<name>` on `/results`
+and keep one `since` PER lane (variables `SINCE_MAQUINA_1=…`,
+`SINCE_MAQUINA_2=…`). The `lane` field comes inside each result for checking.
+`ponte.py` handles this on its own (baseline per lane).
 
-Com Python na sua VM, o `ponte.py` enfileira, espera e imprime o resultado:
+With Python on your VM, `ponte.py` enqueues, waits, and prints the result:
 
 ```bash
-# ONDE: no seu servidor/VM (pasta operador/ do repo)
+# WHERE: on your server/VM (the repo's operador/ folder)
 export PONTE_URL=https://URL_DA_PONTE
 export PONTE_ADMIN_TOKEN=o-token-de-admin
-export PONTE_LANE=maquina_1        # a máquina alvo — OBRIGATÓRIA
-python3 ponte.py ping              # espera o resultado e imprime o JSON
+export PONTE_LANE=maquina_1        # the target machine — REQUIRED
+python3 ponte.py ping              # waits for the result and prints the JSON
 python3 ponte.py '<ação>' '<args-json>'
 python3 ponte.py enviar <arquivo-local> <destino-absoluto-remoto>   # write_binary
-python3 ponte.py pegar <origem-absoluta-remota> <arquivo-local>     # read_binary (segue os pedaços sozinho)
-python3 ponte.py --status          # o mesmo JSON do /status
-python3 ponte.py --drain           # lê resultados pendentes
-PONTE_WAIT_S=300 python3 ponte.py ...   # espera mais (modo supervisionado)
+python3 ponte.py pegar <origem-absoluta-remota> <arquivo-local>     # read_binary (follows the chunks on its own)
+python3 ponte.py --status          # the same JSON as /status
+python3 ponte.py --drain           # reads pending results
+PONTE_WAIT_S=300 python3 ponte.py ...   # waits longer (supervised mode)
 ```
 
-Tem Python na sua VM? **Prefira o `ponte.py` ao curl cru** — lane, baseline e
-pedaços ficam resolvidos sozinhos; curl é o fallback universal.
+Do you have Python on your VM? **Prefer `ponte.py` over raw curl** — lane,
+baseline, and chunks are handled on their own; curl is the universal fallback.
 
-As esperas são DIFERENTES por caminho: ações genéricas (`ping`, `list`…)
-esperam `PONTE_WAIT_S` (padrão 150 s — cobre os 60 s da caixa s/N do modo
-supervisionado mais a execução); `enviar` espera 60 s FIXOS (ignore o
-`PONTE_WAIT_S`); `pegar` espera 60 s POR PEDAÇO. E: `--drain` imprime cada
-resultado truncado em 3.000 caracteres (payload completo é no `/results`);
-`enviar` SEMPRE sobrescreve o destino (o antigo vai para a lixeira).
+Waits are DIFFERENT per path: generic actions (`ping`, `list`…) wait
+`PONTE_WAIT_S` (default 150 s — covers the 60 s of the supervised mode's
+yes/no prompt plus execution); `enviar` waits a FIXED 60 s (ignore
+`PONTE_WAIT_S`); `pegar` waits 60 s PER CHUNK. And: `--drain` prints each
+result truncated to 3,000 characters (the full payload is in `/results`);
+`enviar` ALWAYS overwrites the destination (the old one goes to the trash).
 
-**Conectado, mas o resultado não vem — playbook, nesta ordem:**
+**Connected, but the result doesn't come — playbook, in this order:**
 
-1. `/status` → `pending` da lane: quantos comandos estão na fila (não mostra
-   quais). Pendente <24h é entregue no reconnect; mais velho que isso é
-   descartado.
-2. Não reenvie às cegas: o comando em execução que não confirmou resultado
-   re-entrega sozinho após 120 s (lease) — reenvio duplicado é execução
-   dupla. (Se precisar reenviar MESMO assim, o relay trata resultado repetido
-   como idempotente: `{"ok":true,"duplicado":true}` — mas a máquina executa
-   de novo.)
-3. Erro "Resultado grande demais (>10,5 MB)" → refine: `maxBytes` menor, uma
-   pasta de cada vez.
-4. `data` veio `{"_cortado":...}` → é resultado do HISTÓRICO lido após um
-   restart do relay (o snapshot em disco corta payloads grandes; os entregues
-   em tempo real são sempre íntegros). Releia ao vivo ou refaça o comando.
-5. Baseline do `ponte.py` (`TEMPO ESGOTADO` com agente conectado): veja § 7.
+1. `/status` → the lane's `pending`: how many commands are in the queue (it
+   doesn't show which ones). Pending <24h is delivered on reconnect; older
+   than that is discarded.
+2. Don't resend blindly: a running command that hasn't confirmed a result
+   re-delivers on its own after 120 s (lease) — a duplicate resend is a
+   double execution. (If you need to resend ANYWAY, the relay treats a
+   repeated result as idempotent: `{"ok":true,"duplicado":true}` — but the
+   machine executes again.)
+3. Error "Resultado grande demais (>10,5 MB)" → narrow it down: smaller
+   `maxBytes`, one folder at a time.
+4. `data` came back as `{"_cortado":...}` → it's a result from the HISTORY
+   read after a relay restart (the on-disk snapshot truncates large payloads;
+   those delivered in real time are always intact). Read it live again or
+   redo the command.
+5. `ponte.py` baseline (`TEMPO ESGOTADO` with the agent connected): see § 7.
 
-### 4.1.1 Conversa ao vivo (texto e imagens) — canal separado do `/cmd`
+### 4.1.1 Live conversation (text and images) — a channel separate from `/cmd`
 
-O app nativo do usuário tem uma caixa de conversa. Ela **não é um comando**:
-é um canal por lane para o usuário falar com você enquanto você trabalha, e
-para você responder. O app mostra suas respostas em ~1,5 s.
+The user's native app has a conversation box. It is **not a command**: it is
+a per-lane channel for the user to talk to you while you work, and for you to
+reply. The app shows your replies in ~1.5 s.
 
-**Ler o que o usuário mandou** (admin, `lane` obrigatória):
+**Read what the user sent** (admin, `lane` required):
 
 ```bash
 curl -s "$PONTE_URL/api/ponte/chat/ai?lane=maquina_1&since=0" \
@@ -831,11 +832,11 @@ curl -s "$PONTE_URL/api/ponte/chat/ai?lane=maquina_1&since=0" \
 #    ],"lastId":13}
 ```
 
-Guarde o `lastId` e use `since=<lastId>` na próxima leitura. O retorno traz
-mensagens `from:"user"` **e** `from:"ai"` (seu próprio histórico); para agir,
-leia as `user`.
+Save the `lastId` and use `since=<lastId>` on the next read. The response
+brings back `from:"user"` messages **and** `from:"ai"` messages (your own
+history); to act, read the `user` ones.
 
-**Responder** (admin; o app recebe na hora):
+**Reply** (admin; the app receives it right away):
 
 ```bash
 curl -s -X POST "$PONTE_URL/api/ponte/chat/ai" \
@@ -843,167 +844,172 @@ curl -s -X POST "$PONTE_URL/api/ponte/chat/ai" \
   -d '{"lane":"maquina_1","kind":"text","text":"Recebi a imagem; o erro é no caminho X."}'
 ```
 
-**Ler a imagem** (admin; devolve os bytes crus):
+**Read the image** (admin; returns the raw bytes):
 
 ```bash
 curl -s "$PONTE_URL/api/ponte/chat/image?id=13" \
   -H "x-ponte-admin: $PONTE_ADMIN_TOKEN" -o /tmp/mensagem-13.jpg
 ```
 
-Se o seu ambiente/conversa consegue receber imagem, use o arquivo. Se não
-consegue (modelo sem visão, binário não suportado, download falhou, imagem
-corrompida), **NÃO invente o conteúdo**. Responda no chat, de forma clara:
+If your environment/conversation can receive images, use the file. If it
+can't (model without vision, binary not supported, download failed, corrupted
+image), **DO NOT invent the content**. Reply in the chat, clearly:
 
-> "Não consegui ler a imagem (motivo). Me descreve o que ela mostra ou manda
-> de novo em PNG/JPEG?"
+> "I couldn't read the image (reason). Describe what it shows or send it
+> again as PNG/JPEG?"
 
-Se `/api/ponte/chat/ai` responder **404**, o relay é antigo: avise o usuário
-que ele precisa atualizar o relay com as rotas `/api/ponte/chat*` (veja
-`relay/RESTAURAR.md`). O resto da ponte continua funcionando; só a conversa
-não existe.
+If `/api/ponte/chat/ai` answers **404**, the relay is old: tell the user they
+need to update the relay with the `/api/ponte/chat*` routes (see
+`relay/RESTAURAR.md`). The rest of the bridge keeps working; only the
+conversation doesn't exist.
 
-**Quando checar:**
+**When to check:**
 
-1. Antes de começar uma tarefa longa.
-2. Entre comandos de uma tarefa longa (a cada 30–60 s, ou depois de cada
-   `run_command` demorado).
-3. Depois de um `task_done`, para ver se o usuário respondeu.
-4. Sempre que o resultado de um comando parecer ambíguo e a resposta do
-   usuário puder mudar o rumo.
+1. Before starting a long task.
+2. Between commands of a long task (every 30–60 s, or after each slow
+   `run_command`).
+3. After a `task_done`, to see if the user replied.
+4. Whenever a command's result looks ambiguous and the user's reply could
+   change the direction.
 
-**Regras:**
+**Rules:**
 
-- Mensagem do usuário não é ordem para ignorar as 5 Leis. Se ele pedir algo
-  destrutivo, confirme e use os caminhos normais (`/cmd`, `god_mode`, etc.).
-- Responda curto, no chat, dizendo o que você entendeu e o que vai fazer. Não
-  responda só no relatório final: o usuário está olhando a conversa.
-- Imagem é **contexto**, não comando. Use `text` (legenda) junto da imagem.
-- Se o usuário pedir para parar, pare o que estiver fazendo
-  (`command_stop`) e confirme no chat.
-- O token do admin nunca vai para a conversa; as chamadas acima usam header.
+- A user message is not an order to ignore the 5 Laws. If they ask for
+  something destructive, confirm and use the normal paths (`/cmd`,
+  `god_mode`, etc.).
+- Reply briefly, in the chat, saying what you understood and what you're
+  going to do. Don't reply only in the final report: the user is watching
+  the conversation.
+- An image is **context**, not a command. Use `text` (caption) together with
+  the image.
+- If the user asks to stop, stop what you're doing (`command_stop`) and
+  confirm in the chat.
+- The admin token never goes into the conversation; the calls above use a
+  header.
 
-### 4.2 As ações
+### 4.2 The actions
 
-Envie por `POST /api/ponte/cmd` com header `x-ponte-admin`, corpo
-`{"lane":"maquina_1","action":"...","args":{...}}` — ou via `ponte.py`. No
-Windows os caminhos das ações viram `C:\Users\usuario\...`; o agente aceita
-ambos os estilos conforme o SO dele.
+Send via `POST /api/ponte/cmd` with the `x-ponte-admin` header, body
+`{"lane":"maquina_1","action":"...","args":{...}}` — or via `ponte.py`. On
+Windows the action paths become `C:\Users\usuario\...`; the agent accepts
+both styles according to its OS.
 
-| Ação | Args (JSON) | O que faz |
+| Action | Args (JSON) | What it does |
 |------|-------------|-----------|
-| `ping` | `{}` | Specs e estado: CPU, RAM, Node, usuário, máquina, modo (`modoDeus`, `godModeDeclined`), versão da skill (`skill`) |
-| `list` | `{"path":"C:\\Users\\u\\Downloads"}` | Lista pasta (nome, pasta?, bytes, mtime); pagina com `offset`/`limit` (400 por página, limite 2.000, teto de 4.000 itens por pasta) |
-| `tree` | `{"path":"...","depth":2}` | Árvore (profundidade máx. 4) |
-| `read_text` | `{"path":"...","offset":0,"maxBytes":200000,"encoding":"auto"}` | Texto de QUALQUER tamanho em pedaços (≤ 2 MB/pedaço, padrão 200 KB); detecta utf-8/windows-1252/utf-16/latin1 (o nome é por extenso — `"encoding":"cp1252"` é recusado); siga `proximoOffset` até `null` |
-| `write_text` | `{"path":"...","content":"...","overwrite":true}` | Cria/sobrescreve (≤ 1 MB; antigo → lixeira) |
-| `search` | `{"path":"...","query":"termo","mode":"name"\|"content"}` | Busca por nome — casa no CAMINHO COMPLETO, não só no nome do arquivo — (padrão 300 hits) ou conteúdo (200) — teto 500 via `max`; pula arquivos > 2 MB, binários e vazios |
-| `mkdir` | `{"path":"..."}` | Cria pasta(s) |
-| `move` | `{"from":"...","to":"..."}` | Move/renomeia |
-| `rename` | `{"path":"...","newName":"novo.ext"}` | Renomeia no mesmo lugar |
-| `delete` | `{"path":"..."}` ou `{"paths":["...","..."]}` | Move para a lixeira do agente (recuperável); recusa apagar a home inteira |
-| `restore` | `{"trashName":"..."}` | Restaura da lixeira no lugar original (use o `trashName` devolvido) |
-| `organize_plan` | `{"path":"/home/u/Downloads"}` | Propõe plano de organização por tipo (NÃO executa!) |
-| `apply_plan` | `{"plan":[{"de":"/a/b.txt","para":"/c/b.txt"}]}` | Executa movimentos em lote — mostre o plano antes (Lei: destrutivo = confirmado) |
-| `undo_last` | `{}` | Desfaz a última operação (lixeira/lote) |
-| `free_space` | `{}` | Espaço livre/total dos discos |
-| `disk_usage` | `{"path":"...","depth":2}` | Tamanho por subpasta |
-| `duplicates` | `{"path":"...","minSizeBytes":1048576}` | Duplicados (tamanho→md5) + espaço recuperável (default de `minSizeBytes`: 1024) |
-| `read_binary` | `{"path":"...","offset":0,"maxBytes":4194304}` | Binário em base64 por pedaços (≤ 6 MB/pedaço; padrão 4 MB em arquivos grandes) — junte os base64 NA ORDEM |
-| `file_info` | `{"path":"..."}` | Tipo REAL por magic bytes (png, jpeg, pdf, zip, exe, mp4, sqlite, gzip, iso…) + tamanho + encoding se for texto |
-| `write_binary` | `{"path":"...","base64":"...","overwrite":true}` | Grava binário (máx 8 MB) |
-| `screenshot` | `{"format":"png","quality":85}` | Print da TELA INTEIRA, em base64 (`dados`). `format`: `png` (padrão) ou `jpg` (bem menor — use em tela grande). Linux: usa o que a distro já tem (import/scrot/maim/gnome-screenshot/spectacle/grim); Windows: PowerShell + System.Drawing (nativo); macOS: screencapture; Termux: termux-screenshot |
-| `screenshot_window` | `{"window_title":"Firefox","window_class":"","window_id":"","format":"png"}` | Print de UMA janela. Sem argumento: a janela em foco. Por `window_title`/`window_class`/`window_id`: no X11 e no Windows a janela exata; no Wayland o compositor não expõe isso, então a IA recebe a janela em foco e a resposta avisa (`janela.aviso`) |
-| `mouse_position` | `{}` | Onde está o cursor agora: `{x, y}` + `larguraTela`/`alturaTela` quando a ferramenta sabe |
-| `mouse_move` | `{"x":1200,"y":800}` | Move o cursor para (x, y) — não clica |
-| `mouse_click` | `{"x":1200,"y":800,"button":"left","count":1}` | Clica em (x, y). `button`: `left` (1), `middle` (2), `right` (3). `count`: cliques repetidos (duplo = 2) |
-| `mouse_scroll` | `{"amount":3,"direction":"down"}` | Rola. `direction`: `up`, `down`, `left`, `right`; `amount`: notches (padrão 3) |
-| `mouse_drag` | `{"x":100,"y":100,"x2":800,"y2":600}` | Arrasta de (x, y) até (x2, y2) com o botão pressionado |
-| `keyboard_type` | `{"text":"ola mundo"}` | Digita texto no teclado do usuário (base64 não, é texto puro). O texto passa pela MESMA trava anticatástrofe do `run_command`: digitar `rm -rf /` num terminal é tão destrutivo quanto executar, e é recusado. TAB dentro do texto é recusado (no shell ele completa o comando e a trava não veria o resultado) |
-| `keyboard_key` | `{"key":"enter"}` | Dispara uma tecla ou atalho: `enter`, `backspace`, `delete`, `escape`, `space`, `up`/`down`/`left`/`right`, `home`/`end`, `pageup`/`pagedown`, `f1`..`f12`, e combinações como `ctrl+c`, `ctrl+shift+t`. **Colar (`ctrl+v`, `shift+insert`), TAB e atalhos destrutivos são bloqueados** |
-| `run_command` | `{"command":"...","cwd":"Downloads","timeoutMin":3}` | Shell — exige modo habilitado (§ 4.4). `cwd` é **relativo à home** (caminho absoluto é recusado); `timeoutMin` padrão 3, teto 30 |
-| `command_stop` | `{}` | Para o comando que está rodando agora (build travado, servidor que não volta): mata o grupo de processos no POSIX e a árvore no Windows. Sem comando em execução, devolve `parou:false` |
-| `god_mode` | `{"enabled":true}` / `{"enabled":false}` / `{"declined":true}` | Protocolo da Lei 3 |
-| `skill_update` | `{}` | Força a atualização do PACOTE INTEIRO da skill (spec principal, variante da máquina, manual do usuário e recursos novos — via o manifesto do repo). Roda sozinho no boot e a cada 60 s |
-| `task_done` | `{"resumo":"..."}` | **Fecha a tarefa** (Lei 1) — ÚLTIMO comando de toda tarefa |
+| `ping` | `{}` | Specs and state: CPU, RAM, Node, user, machine, mode (`modoDeus`, `godModeDeclined`), skill version (`skill`) |
+| `list` | `{"path":"C:\\Users\\u\\Downloads"}` | Lists a folder (name, folder?, bytes, mtime); paginate with `offset`/`limit` (400 per page, limit 2,000, ceiling of 4,000 items per folder) |
+| `tree` | `{"path":"...","depth":2}` | Tree (max depth 4) |
+| `read_text` | `{"path":"...","offset":0,"maxBytes":200000,"encoding":"auto"}` | Text of ANY size in chunks (≤ 2 MB/chunk, default 200 KB); detects utf-8/windows-1252/utf-16/latin1 (the name is spelled out — `"encoding":"cp1252"` is refused); follow `proximoOffset` until `null` |
+| `write_text` | `{"path":"...","content":"...","overwrite":true}` | Creates/overwrites (≤ 1 MB; old one → trash) |
+| `search` | `{"path":"...","query":"termo","mode":"name"\|"content"}` | Search by name — matches the FULL PATH, not just the file name — (default 300 hits) or content (200) — ceiling 500 via `max`; skips files > 2 MB, binary, and empty ones |
+| `mkdir` | `{"path":"..."}` | Creates folder(s) |
+| `move` | `{"from":"...","to":"..."}` | Moves/renames |
+| `rename` | `{"path":"...","newName":"novo.ext"}` | Renames in place |
+| `delete` | `{"path":"..."}` or `{"paths":["...","..."]}` | Moves to the agent's trash (recoverable); refuses to delete the entire home |
+| `restore` | `{"trashName":"..."}` | Restores from the trash to the original place (use the returned `trashName`) |
+| `organize_plan` | `{"path":"/home/u/Downloads"}` | Proposes an organization plan by type (does NOT execute!) |
+| `apply_plan` | `{"plan":[{"de":"/a/b.txt","para":"/c/b.txt"}]}` | Executes moves in batch — show the plan first (Law: destructive = confirmed) |
+| `undo_last` | `{}` | Undoes the last operation (trash/batch) |
+| `free_space` | `{}` | Free/total space of the disks |
+| `disk_usage` | `{"path":"...","depth":2}` | Size per subfolder |
+| `duplicates` | `{"path":"...","minSizeBytes":1048576}` | Duplicates (size→md5) + recoverable space (`minSizeBytes` default: 1024) |
+| `read_binary` | `{"path":"...","offset":0,"maxBytes":4194304}` | Binary in base64 by chunks (≤ 6 MB/chunk; default 4 MB on large files) — join the base64 IN ORDER |
+| `file_info` | `{"path":"..."}` | REAL type by magic bytes (png, jpeg, pdf, zip, exe, mp4, sqlite, gzip, iso…) + size + encoding if it's text |
+| `write_binary` | `{"path":"...","base64":"...","overwrite":true}` | Writes binary (max 8 MB) |
+| `screenshot` | `{"format":"png","quality":85}` | Screenshot of the WHOLE SCREEN, in base64 (`dados`). `format`: `png` (default) or `jpg` (much smaller — use on a large screen). Linux: uses whatever the distro already has (import/scrot/maim/gnome-screenshot/spectacle/grim); Windows: PowerShell + System.Drawing (native); macOS: screencapture; Termux: termux-screenshot |
+| `screenshot_window` | `{"window_title":"Firefox","window_class":"","window_id":"","format":"png"}` | Screenshot of ONE window. No argument: the focused window. By `window_title`/`window_class`/`window_id`: on X11 and Windows the exact window; on Wayland the compositor doesn't expose that, so the AI receives the focused window and the response warns (`janela.aviso`) |
+| `mouse_position` | `{}` | Where the cursor is now: `{x, y}` + `larguraTela`/`alturaTela` when the tool knows |
+| `mouse_move` | `{"x":1200,"y":800}` | Moves the cursor to (x, y) — doesn't click |
+| `mouse_click` | `{"x":1200,"y":800,"button":"left","count":1}` | Clicks at (x, y). `button`: `left` (1), `middle` (2), `right` (3). `count`: repeated clicks (double = 2) |
+| `mouse_scroll` | `{"amount":3,"direction":"down"}` | Scrolls. `direction`: `up`, `down`, `left`, `right`; `amount`: notches (default 3) |
+| `mouse_drag` | `{"x":100,"y":100,"x2":800,"y2":600}` | Drags from (x, y) to (x2, y2) with the button held down |
+| `keyboard_type` | `{"text":"ola mundo"}` | Types text on the user's keyboard (not base64, plain text). The text goes through the SAME anti-catastrophe lock as `run_command`: typing `rm -rf /` in a terminal is as destructive as executing it, and is refused. TAB inside the text is refused (in the shell it completes the command and the lock wouldn't see the result) |
+| `keyboard_key` | `{"key":"enter"}` | Fires a key or shortcut: `enter`, `backspace`, `delete`, `escape`, `space`, `up`/`down`/`left`/`right`, `home`/`end`, `pageup`/`pagedown`, `f1`..`f12`, and combinations like `ctrl+c`, `ctrl+shift+t`. **Paste (`ctrl+v`, `shift+insert`), TAB, and destructive shortcuts are blocked** |
+| `run_command` | `{"command":"...","cwd":"Downloads","timeoutMin":3}` | Shell — requires an enabled mode (§ 4.4). `cwd` is **relative to home** (an absolute path is refused); `timeoutMin` default 3, ceiling 30 |
+| `command_stop` | `{}` | Stops the command running right now (stuck build, server that won't come back): kills the process group on POSIX and the tree on Windows. With no command running, returns `parou:false` |
+| `god_mode` | `{"enabled":true}` / `{"enabled":false}` / `{"declined":true}` | Law 3 protocol |
+| `skill_update` | `{}` | Forces an update of the ENTIRE skill package (main spec, machine variant, user manual, and new resources — via the repo manifest). Runs on its own at boot and every 60 s |
+| `task_done` | `{"resumo":"..."}` | **Closes the task** (Law 1) — the LAST command of every task |
 
-`search`, `tree`, `disk_usage` e `duplicates` **pulam por desenho** as pastas
-`node_modules`, `.git`, `.cache`, `cache`, `.thumbnails`, `Trash`, `.steam`,
-`.var`, `snap`, `__pycache__`, `.cargo`, `.rustup`, `.npm`, `Cache`,
-`Code Cache`: "não achou" NÃO é "não existe" — em dúvida, `list` direto na
-pasta suspeita.
+`search`, `tree`, `disk_usage`, and `duplicates` **skip by design** the
+folders `node_modules`, `.git`, `.cache`, `cache`, `.thumbnails`, `Trash`,
+`.steam`, `.var`, `snap`, `__pycache__`, `.cargo`, `.rustup`, `.npm`, `Cache`,
+`Code Cache`: "not found" is NOT "doesn't exist" — when in doubt, `list` the
+suspect folder directly.
 
-Resposta de cada comando: `{"id","ok","data"|"error","durationMs","ts"}`.
+Each command's response: `{"id","ok","data"|"error","durationMs","ts"}`.
 
-### 4.3 Ler qualquer arquivo — formato e tamanho
+### 4.3 Reading any file — format and size
 
-Não existe "arquivo grande demais" nem "formato desconhecido". A receita, igual
-no Linux e no Windows:
+There is no such thing as a "file too large" or an "unknown format". The
+recipe, the same on Linux and Windows:
 
-1. **Pergunte o que é:** `file_info` → tipo real, tamanho e, se for texto, o
-   encoding detectado.
-2. **Texto:** `read_text` (≤ 2 MB/pedaço, padrão 200 KB) e siga
-   `proximoOffset` até `null` — cada resposta traz `encoding`, `lidos`,
-   `truncado`, `caracteres`. Encoding não-utf-8? Passe `"encoding"` explícito
-   nos pedaços seguintes (a `dica` da resposta avisa; o nome é por extenso:
-   `windows-1252`, não `cp1252`).
-3. **Binário:** `read_binary` (≤ 6 MB/pedaço, padrão 4 MB) com
-   `{"offset": proximoOffset}` e junte os `base64` NA ORDEM — ou deixe o
-   `ponte.py pegar` fazer isso sozinho. Arquivos até 6 MB vêm inteiros numa
-   chamada.
-4. `read_text` em binário NÃO devolve lixo: responde
-   `{"provavelBinario":true,"tipo":"png",...}` — mude para
-   `read_binary`/`file_info`. utf-16 sem BOM é marcado como binário — use
-   `file_info` + `encoding` explícito.
+1. **Ask what it is:** `file_info` → real type, size, and, if it's text, the
+   detected encoding.
+2. **Text:** `read_text` (≤ 2 MB/chunk, default 200 KB) and follow
+   `proximoOffset` until `null` — each response brings `encoding`, `lidos`,
+   `truncado`, `caracteres`. Non-utf-8 encoding? Pass an explicit
+   `"encoding"` on the following chunks (the response's `dica` warns you;
+   the name is spelled out: `windows-1252`, not `cp1252`).
+3. **Binary:** `read_binary` (≤ 6 MB/chunk, default 4 MB) with
+   `{"offset": proximoOffset}` and join the `base64` IN ORDER — or let
+   `ponte.py pegar` do it on its own. Files up to 6 MB come whole in a
+   single call.
+4. `read_text` on binary does NOT return garbage: it answers
+   `{"provavelBinario":true,"tipo":"png",...}` — switch to
+   `read_binary`/`file_info`. utf-16 without a BOM is flagged as binary —
+   use `file_info` + explicit `encoding`.
 
-Exemplo — confirmar o formato de um vídeo de 2 GB e espiar o header:
+Example — confirm the format of a 2 GB video and peek at the header:
 
 ```json
 {"action":"file_info","args":{"path":"C:\\Users\\u\\Videos\\a.mp4"}}
 {"action":"read_binary","args":{"path":"C:\\Users\\u\\Videos\\a.mp4","maxBytes":65536}}
 ```
 
-### 4.4 `run_command` — os 4 estados (escalada é FÍSICA)
+### 4.4 `run_command` — the 4 states (escalation is PHYSICAL)
 
-| Estado | Como chega lá | Comportamento |
+| State | How to get there | Behavior |
 |--------|---------------|---------------|
-| Desligado (padrão) | `npx ponte-local start` | `run_command` negado (o erro ensina as receitas); só operações de arquivo |
-| Supervisionado | usuário religa com `npx ponte-local start --allow-run --save` | caixa s/N no terminal DELE, 60 s; **sem resposta = auto-rejeita** (erro "Você rejeitou o comando no terminal") |
-| Autônomo | usuário religa com `npx ponte-local start --auto --save` | executa direto, log `[AUTO] $ cmd`; trava anticatástrofe ativa |
-| **modo deus** | a IA pergunta NO CHAT após conectar; aceite → `god_mode {"enabled":true}` | igual ao autônomo (log `[deus] $ cmd`); trava, lixeira e log continuam; o aceite vale mesmo sem flag no terminal |
+| Off (default) | `npx ponte-local start` | `run_command` denied (the error teaches the recipes); file operations only |
+| Supervised | user restarts with `npx ponte-local start --allow-run --save` | yes/no prompt in THEIR terminal, 60 s; **no answer = auto-rejects** (error "Você rejeitou o comando no terminal") |
+| Autonomous | user restarts with `npx ponte-local start --auto --save` | runs directly, log `[AUTO] $ cmd`; anti-catastrophe lock active |
+| **god mode** | the AI asks IN THE CHAT after connecting; accept → `god_mode {"enabled":true}` | same as autonomous (log `[deus] $ cmd`); lock, trash, and log continue; the acceptance holds even without a flag in the terminal |
 
-Trocar de modo (exceto modo deus, que é conversacional) exige o usuário
-religar o agente no terminal DELE. **Diga assim:** "Ctrl+C no terminal do
-agente e roda `npx ponte-local start --auto --save` — isso me dá execução direta com a
-trava anticatástrofe, ok?" (no Windows, mesmo comando no PowerShell). ATENCAO: Fechar
-a janela do agente me corta o acesso — avise que é normal e rápido.
+Switching modes (except god mode, which is conversational) requires the user
+to restart the agent in THEIR terminal. **Say it like this:** "Ctrl+C in the
+agent's terminal and run `npx ponte-local start --auto --save` — that gives me
+direct execution with the anti-catastrophe lock, ok?" (on Windows, same
+command in PowerShell). ATTENTION: Closing the agent window cuts off my
+access — warn them that it's normal and quick.
 
-ATENCAO: **O modo fica GRAVADO em `ponte.config.json` pelo `--save`.** Depois de
-`--auto --save`, religar com `npx ponte-local start` puro NÃO volta ao desligado — e
-`--allow-run --save` também não rebaixa (o `auto:true` persiste). Para
-rebaixar de verdade: edite o `ponte.config.json` na pasta do agente
-(`"auto": false` → supervisionado; `"run": false, "auto": false` → desligado)
-ou apague o arquivo e religue com as flags desejadas. **NUNCA tente
-`--auto=false`**: o parser lê a flag como presente e ATIVA o autônomo. E
-desligar o modo deus (`god_mode {"enabled":false}`) deixa o agente no modo
-autônomo gravado — não no supervisionado.
+ATTENTION: **The mode is SAVED in `ponte.config.json` by `--save`.** After
+`--auto --save`, restarting with plain `npx ponte-local start` does NOT go
+back to off — and `--allow-run --save` doesn't downgrade either (the
+`auto:true` persists). To truly downgrade: edit `ponte.config.json` in the
+agent's folder (`"auto": false` → supervised; `"run": false, "auto": false` →
+off) or delete the file and restart with the flags you want. **NEVER try
+`--auto=false`**: the parser reads the flag as present and ACTIVATES
+autonomous mode. And turning off god mode (`god_mode {"enabled":false}`)
+leaves the agent in the saved autonomous mode — not in supervised.
 
-Em modo supervisionado use `PONTE_WAIT_S=150` (ou mais) no `ponte.py`.
-**Diga assim (primeira caixa s/N):** "vai aparecer uma caixa pedindo
-confirmação aí no terminal — aperta `s` em até 60 segundos, ou `n` para
-negar."
+In supervised mode use `PONTE_WAIT_S=150` (or more) in `ponte.py`.
+**Say it like this (first yes/no prompt):** "a box asking for confirmation
+will show up there in the terminal — press `s` within 60 seconds, or `n` to
+deny."
 
-### 4.5 Sudo sem expor senha (Linux, só com autorização explícita)
+### 4.5 Sudo without exposing the password (Linux, only with explicit authorization)
 
-*(No Windows não há sudo: `run_command` roda com os privilégios do usuário do
-terminal.)*
+*(On Windows there is no sudo: `run_command` runs with the terminal user's
+privileges.)*
 
-1. `write_text` → `/home/u/Downloads/.tmp-senha` com `content: "SENHA\n"`
-   (a senha viaja no corpo do comando, **nunca** dentro de um shell que vira log)
+1. `write_text` → `/home/u/Downloads/.tmp-senha` with `content: "SENHA\n"`
+(the password travels in the body of the command, **never** inside a shell that becomes a log)
 2. `run_command` → `sudo -S bash -c 'COMANDO_REAL' < /home/u/Downloads/.tmp-senha`
-3. `run_command` → `rm -f /home/u/Downloads/.tmp-senha` (rm real via shell — a
-   ação `delete` iria para a lixeira e a senha ficaria recuperável!)
+3. `run_command` → `rm -f /home/u/Downloads/.tmp-senha` (real rm via shell — the
+   `delete` action would go to the trash and the password would stay recoverable!)
 
-NOPASSWD permanente só com pedido explícito do usuário, sempre validando:
+Permanent NOPASSWD only with the user's explicit request, always validating:
 
 ```bash
 sudo -S bash -c 'echo "usuario ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/90-nopasswd \
@@ -1011,110 +1017,110 @@ sudo -S bash -c 'echo "usuario ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/90-nopa
   && (visudo -c >/dev/null 2>&1 && echo OK || rm -f /etc/sudoers.d/90-nopasswd)' < .tmp-senha
 ```
 
-## 5. Referência rápida
+## 5. Quick reference
 
-**As três versões e onde ver cada uma:** relay → campo `version` do `/status`;
-agente → o `ping` traz a versão dele; skill → marcador `<!-- skill-version -->
-` no topo deste arquivo (o agente baixa a versão mais recente sozinho).
+**The three versions and where to see each one:** relay → the `version` field of `/status`;
+agent → the `ping` brings its version; skill → the `<!-- skill-version -->
+` marker at the top of this file (the agent downloads the newest version on its own).
 
-**Dicionário do `/status`:**
+**`/status` dictionary:**
 
-| Campo | Significado |
+| Field | Meaning |
 |---|---|
-| `connected` | alguma lane conectada (global) |
-| `lanes.<lane>.conectado` | o agente da lane pollou nos últimos 45 s |
-| `lanes.<lane>.lastSeenAgoS` | segundos desde o último poll (`null` = nunca conectou) |
-| `lanes.<lane>.pending` | QUANTOS comandos estão na fila (não mostra quais) |
-| `lanes.<lane>.agentInfo` | specs anunciadas pelo ping (`.maquina` diz quem é quem) |
-| `lanes.<lane>.semToken` | lane histórica cujo token saiu do `.env` (histórico preservado) |
-| `totalCommands` / `totalResults` | contadores desde o estado mais antigo retido |
-| `uptimeS` / `version` | tempo de relay no ar / versão dele |
+| `connected` | some lane connected (global) |
+| `lanes.<lane>.conectado` | the lane's agent polled in the last 45 s |
+| `lanes.<lane>.lastSeenAgoS` | seconds since the last poll (`null` = never connected) |
+| `lanes.<lane>.pending` | HOW MANY commands are queued (does not show which ones) |
+| `lanes.<lane>.agentInfo` | specs announced by the ping (`.maquina` says who is who) |
+| `lanes.<lane>.semToken` | historic lane whose token left the `.env` (history preserved) |
+| `totalCommands` / `totalResults` | counters since the oldest retained state |
+| `uptimeS` / `version` | relay uptime / its version |
 
-**Códigos HTTP que você vai ver:**
+**HTTP codes you will see:**
 
-| Código | Onde | Significado |
+| Code | Where | Meaning |
 |---|---|---|
-| 401 | tudo, EXCETO `/api/ponte/download` (pública por desenho — o PC baixa o agent.js sem token) | token ausente/inválido (admin ou agente) |
-| 400 | `/cmd`, `/result`, `/results`, `/chat`, `/chat/ai` | JSON inválido, ação/id/lane ausente ou inválida; no `/cmd`, **lane sem token** (a mensagem ensina: crie `PONTE_TOKEN_<SUFIXO>` e reinicie o relay) |
-| 403 | `/result`, `/chat/image` | resultado/imagem pertence a outra lane |
-| 404 | `/result`, `/chat/image` | comando desconhecido nesta lane / imagem inexistente |
-| 413 | `/cmd`, `/result`, `/chat`, `/chat/ai` | corpo grande demais (limite 12 MB) |
-| 411 | `/cmd` | requisição chunked sem content-length |
-| 413 | `/cmd`, `/result` | corpo acima de 12 MB |
-| 429 | `/cmd` | fila da lane cheia (100) |
-| 503 | `/cmd` | persistência falhou — o comando não foi aceito; tente de novo |
+| 401 | everything, EXCEPT `/api/ponte/download` (public by design — the PC downloads agent.js without a token) | token missing/invalid (admin or agent) |
+| 400 | `/cmd`, `/result`, `/results`, `/chat`, `/chat/ai` | invalid JSON, missing or invalid action/id/lane; on `/cmd`, **lane without token** (the message teaches: create `PONTE_TOKEN_<SUFIXO>` and restart the relay) |
+| 403 | `/result`, `/chat/image` | result/image belongs to another lane |
+| 404 | `/result`, `/chat/image` | unknown command on this lane / nonexistent image |
+| 413 | `/cmd`, `/result`, `/chat`, `/chat/ai` | body too large (12 MB limit) |
+| 411 | `/cmd` | chunked request without content-length |
+| 413 | `/cmd`, `/result` | body above 12 MB |
+| 429 | `/cmd` | lane queue full (100) |
+| 503 | `/cmd` | persistence failed — the command was not accepted; try again |
 
-**Limites técnicos:**
+**Technical limits:**
 
-| Limite | Valor |
+| Limit | Value |
 |--------|-------|
-| Corpo de requisição (2 sentidos) | 12 MB |
-| Pedaço de `read_text` | 2 MB por chamada (padrão 200 KB) |
-| Pedaço de `read_binary` | 6 MB por chamada (padrão 4 MB em arquivos grandes) |
-| Tamanho do ARQUIVO lido | ilimitado via `read_binary` em pedaços; o `pegar` do ponte.py desiste por segurança após 200 pedaços (≈1,2 GB) e deixa o arquivo parcial |
+| Request body (both directions) | 12 MB |
+| `read_text` chunk | 2 MB per call (default 200 KB) |
+| `read_binary` chunk | 6 MB per call (default 4 MB on large files) |
+| Size of the FILE read | unlimited via `read_binary` in chunks; ponte.py's `pegar` gives up for safety after 200 chunks (≈1.2 GB) and leaves the file partial |
 | `write_text` / `write_binary` | 1 MB / 8 MB |
-| Comando (`run_command.command`) | 4.000 caracteres |
-| Timeout por `run_command` | padrão 3 min; teto 30 min (`timeoutMin`) |
-| stdout/stderr de `run_command` | cortados em 150.000 caracteres cada (maxBuffer 8 MB — stdout maior mata o comando) |
-| Resultado total (agente) | recusado acima de ~10,5 MB ("refine o comando") |
-| `screenshot` / `screenshot_window` | base64 ≤ 9 MB — acima disso use `format:"jpg"` e `quality` menor |
-| `mouse_*` | coordenadas inteiras de -100.000 a 100.000; `count` de 1 a 10; `amount` de scroll de -1.000 a 1.000 |
-| `keyboard_type` | texto de até 4.000 caracteres; sem TAB; cada linha validada contra a trava |
-| `keyboard_key` | uma tecla ou combinação (`ctrl+shift+t`); colar e atalhos destrutivos bloqueados |
-| pacote da skill | manifesto `skill-manifest.json`; o agente baixa o pacote INTEIRO (tudo ou nada) e remove o que saiu da skill nova |
-| `resumo` do `task_done` | 4.000 caracteres |
-| Fila de comandos pendentes | 100 por lane |
-| Histórico de comandos / resultados | 2.000 / 400 |
-| Resultados por chamada `/results` | 100 |
-| Pendente na fila | entregue no reconnect se <24h; mais velho é descartado |
-| Lease de re-entrega (resultado não confirmado) | 120 s |
-| Janela "conectado" | 45 s sem poll |
-| Poll do agente | a cada 1,5 s |
-| Snapshot do relay | `.ponte-estado.json` (pendentes + resultados com data cortada em 200k; sobrevive a restart; `PONTE_DATA_DIR` muda a pasta) |
-| `list` | 400 itens por página (máx. 2.000) |
-| `tree` / `disk_usage` / `duplicates` | teto interno: 800 entradas (teto 3.000) / top 30 pastas / 200 grupos (top 100) |
-| `free_space` | precisa de `fs.statfs` (Node ≥ 18.15; Node 18.0–18.14 falha e o erro sugere `df -h`) |
-| `search` | 300 hits por nome (casa no caminho completo) / 200 por conteúdo; pula >2 MB, binários e vazios; pula `node_modules`, `.git`, `.cache`, `Trash`, `__pycache__`… |
-| Checagem da skill pelo agente | boot + a cada 60 s (ETag: nada mudou = HTTP 304, zero bytes); falha de rede = backoff até 15 min |
+| Command (`run_command.command`) | 4,000 characters |
+| Timeout per `run_command` | default 3 min; ceiling 30 min (`timeoutMin`) |
+| stdout/stderr of `run_command` | cut at 150,000 characters each (maxBuffer 8 MB — larger stdout kills the command) |
+| Total result (agent) | refused above ~10.5 MB ("refine the command") |
+| `screenshot` / `screenshot_window` | base64 ≤ 9 MB — above that use `format:"jpg"` and lower `quality` |
+| `mouse_*` | integer coordinates from -100,000 to 100,000; `count` from 1 to 10; scroll `amount` from -1,000 to 1,000 |
+| `keyboard_type` | text up to 4,000 characters; no TAB; each line validated against the lock |
+| `keyboard_key` | one key or combination (`ctrl+shift+t`); paste and destructive shortcuts blocked |
+| skill package | `skill-manifest.json` manifest; the agent downloads the WHOLE package (all or nothing) and removes what left the new skill |
+| `resumo` of `task_done` | 4,000 characters |
+| Pending command queue | 100 per lane |
+| Command / result history | 2,000 / 400 |
+| Results per `/results` call | 100 |
+| Pending in queue | delivered on reconnect if <24h; older is discarded |
+| Re-delivery lease (unconfirmed result) | 120 s |
+| "connected" window | 45 s without poll |
+| Agent poll | every 1.5 s |
+| Relay snapshot | `.ponte-estado.json` (pending + results with date cut at 200k; survives restart; `PONTE_DATA_DIR` changes the folder) |
+| `list` | 400 items per page (max 2,000) |
+| `tree` / `disk_usage` / `duplicates` | internal ceiling: 800 entries (ceiling 3,000) / top 30 folders / 200 groups (top 100) |
+| `free_space` | needs `fs.statfs` (Node ≥ 18.15; Node 18.0–18.14 fails and the error suggests `df -h`) |
+| `search` | 300 hits by name (matches on the full path) / 200 by content; skips >2 MB, binaries and empties; skips `node_modules`, `.git`, `.cache`, `Trash`, `__pycache__`… |
+| Skill check by the agent | boot + every 60 s (ETag: nothing changed = HTTP 304, zero bytes); network failure = backoff up to 15 min |
 
-## 6. Manutenção
+## 6. Maintenance
 
-- **Máquina nova:** linha nova `PONTE_TOKEN_<NOME>` no `.env` → **REINICIE o
-  relay** → entregue o bloco do § 3 (Passo 4) com o token dela → `conectado:true`.
-- **Token trocado/queimado:** gere (`openssl rand -hex 16`), troque no `.env`,
-  **REINICIE o relay**, e na máquina religue o agente com
-  `--token NOVO --save`. Lane antiga sem token não perde histórico (aparece
+- **New machine:** new `PONTE_TOKEN_<NOME>` line in `.env` → **RESTART the
+  relay** → deliver the block from § 3 (Step 4) with its token → `conectado:true`.
+- **Token changed/burned:** generate (`openssl rand -hex 16`), change it in `.env`,
+  **RESTART the relay**, and on the machine reconnect the agent with
+  `--token NOVO --save`. An old lane without a token does not lose history (it shows
   `semToken:true`).
-- **URL de preview mudou:** reenvie o bloco de instalação com a URL nova — o
-  `--save` regrava a config sozinho.
-- **Atualizar o agente (instalação `npx`):** é automático — o `npx` resolve
-  a versão mais nova do pacote a cada execução. Se o usuário quiser fixar:
+- **Preview URL changed:** resend the install block with the new URL — the
+  `--save` rewrites the config on its own.
+- **Update the agent (`npx` install):** automatic — `npx` resolves
+  the newest version of the package on every run. If the user wants to pin it:
   `npx ponte-local start@1.20.2 ...`.
-- **Atualizar o agent.js na máquina (sem npm):** automático — o próprio agente
-  checa a cada 30 min, baixa a versão nova, valida com `node --check` e a
-  aplica no próximo boot (backup em `agent.js.bak`). Manual, se precisar:
-  `bash agente/atualizar.sh` (Linux/macOS/Termux) ou
+- **Update agent.js on the machine (without npm):** automatic — the agent itself
+  checks every 30 min, downloads the new version, validates it with `node --check` and
+  applies it on the next boot (backup in `agent.js.bak`). Manual, if needed:
+  `bash agente/atualizar.sh` (Linux/macOS/Termux) or
   `agente\atualizar.bat` (Windows).
-- **Atualizar o agente (instalação manual):** baixe o `agente/agent.js` novo
-  do repo, envie ao PC com `write_binary` para `~/Downloads/` (ou
-  `C:\Users\u\Downloads`), e lá:
+- **Update the agent (manual install):** download the new `agente/agent.js`
+  from the repo, send it to the PC with `write_binary` to `~/Downloads/` (or
+  `C:\Users\u\Downloads`), and there:
   `cp ~/Downloads/agent-vNOVO.js ~/ponte-agent/agent.js` (Windows: `copy`),
-  Ctrl+C no agente e religue no modo escolhido.
-- **Atualizar ESTA skill (na sua pasta de skills): desinstalação TOTAL
-  primeiro.** Vendo que existe `skill-version` maior, NÃO sobrescreva: apague a
-  pasta inteira da skill (SKILL.md e TODO arquivo auxiliar) e instale a nova
-  do repo do zero — sobra de versão antiga mistura instruções contraditórias.
-  Conferência final: só os arquivos da versão nova lá, e o marcador confere.
-  (No PC do usuário não precisa fazer nada: o agente baixa e aplica sozinho.)
-- **Cache do raw.githubusercontent:** logo após um commit novo, a versão nova
-  pode levar ~5 min a aparecer; o `skill_update` devolve erro elegante
-  ("skill remota sem marcador de versão") — tente de novo minutos depois.
+  Ctrl+C on the agent and reconnect it in the chosen mode.
+- **Update THIS skill (in your skills folder): TOTAL uninstall
+  first.** Seeing a larger `skill-version`, do NOT overwrite: delete the
+  skill's entire folder (SKILL.md and EVERY auxiliary file) and install the new one
+  from the repo from scratch — leftovers from the old version mix contradictory instructions.
+  Final check: only the new version's files there, and the marker matches.
+  (On the user's PC nothing needs to be done: the agent downloads and applies it on its own.)
+- **raw.githubusercontent cache:** right after a new commit, the new version
+  can take ~5 min to appear; `skill_update` returns an elegant error
+  ("remote skill without version marker") — try again minutes later.
 
-## 6.1 Publicar uma nova versão (o mantenedor do repo)
+## 6.1 Publishing a new version (the repo maintainer)
 
-O repo tem um script que faz o fluxo INTEIRO de release: bumpeia a versão,
-roda os testes, commita, cria a tag, faz push, **publica no npm** e cria a
-release no GitHub (com o `agent.js` anexado).
+The repo has a script that does the ENTIRE release flow: it bumps the version,
+runs the tests, commits, creates the tag, pushes, **publishes to npm** and creates the
+release on GitHub (with `agent.js` attached).
 
 ```bash
 cd ~/Área\ de\ trabalho/ponte-local     # o repo
@@ -1123,77 +1129,75 @@ cd ~/Área\ de\ trabalho/ponte-local     # o repo
 ./publicar.sh --dry-run minor "só pra ver"      # mostra o que faria
 ```
 
-Credenciais: `npm` usa o `~/.npmrc`; `gh` usa `gh auth login` (ou
-`GH_TOKEN`). Release notes customizadas: copie
-`RELEASE_NOTES.exemplo.md` para `RELEASE_NOTES.md` e escreva o que quiser
-(a primeira linha vira o resumo do título). Sem ele, o corpo sai automático
-com os commits desde a última tag.
+Credentials: `npm` uses `~/.npmrc`; `gh` uses `gh auth login` (or
+`GH_TOKEN`). Custom release notes: copy
+`RELEASE_NOTES.exemplo.md` to `RELEASE_NOTES.md` and write whatever you want
+(the first line becomes the title's summary). Without it, the body comes out automatic
+with the commits since the last tag.
 
-**IMPORTANTE — o npm é um registry separado do GitHub:** commit e release
-NÃO atualizam o npm. Só o `npm publish` publica. Mas o `npx` revalida o
-registry a cada uso, então assim que publica, todo mundo que roda
-`npx ponte-local start` pega a versão nova sem reinstalar nada. A propagação
-demora ~5-20 min.
+**IMPORTANT — npm is a registry separate from GitHub:** commit and release
+do NOT update npm. Only `npm publish` publishes. But `npx` revalidates the
+registry on every use, so as soon as it publishes, everyone who runs
+`npx ponte-local start` gets the new version without reinstalling anything. Propagation
+takes ~5-20 min.
 
-**Regra de versão:** a versão do **agente** (e do npm) é `1.x.y`; a tag do
-**repo** é `v2.x.y`. Bump `patch` no agente → bump `patch` na tag; bump
-`minor`/`major` → bump `minor` na tag.
+**Version rule:** the **agent** (and npm) version is `1.x.y`; the **repo**
+tag is `v2.x.y`. Bump `patch` on the agent → bump `patch` on the tag; bump
+`minor`/`major` → bump `minor` on the tag.
 
 ## 7. Troubleshooting
 
-| Sintoma | Causa | Correção |
+| Symptom | Cause | Fix |
 |---------|-------|----------|
-| `Lane "x" sem token — crie PONTE_TOKEN_… e reinicie o relay` (400 no /cmd) | lane inexistente, token não carregado, ou sufixo > 32 caracteres (descartado em silêncio) | crie a linha no `.env` e **REINICIE o relay**; nome com `-` nunca nasce de env — use `_`; encurte o sufixo |
-| 401 na validação com o `.env` aparentemente certo | comentário inline após o valor (`TOKEN=valor # nota`) suja o `cut` do header | tire o comentário da linha do valor, reexporte o token, teste de novo |
-| `Comando vazio` no `run_command` | chave errada no args | a chave é **`command`**, não `comando` |
-| `Pasta protegida no caminho` | caminho relativo resolveu contra o CWD do agente (a pasta dele é bloqueada), ou pasta sensível (`.ssh`, `.config`, …) | use **caminho absoluto** (`/home/u/...` ou `C:\Users\u\...`); pasta sensível é bloqueada mesmo absoluta — respeite |
-| `Arquivo protegido (credenciais/config do agente)` | o arquivo é config/log do próprio agente ou credencial conhecida (`.env`, `.npmrc`, …) | não é para ler mesmo; peça o que precisa ao usuário por outro caminho |
-| PowerShell: "o termo curl não é reconhecido" ou resposta HTML | `curl` sem `.exe` virou `Invoke-WebRequest` | use **`curl.exe`** (com a extensão) |
-| PowerShell: "o termo node não é reconhecido" logo após instalar o Node | PATH novo não entra em janelas já abertas | feche TODAS as janelas do PowerShell, abra uma nova e repita |
-| Agente não conecta (`conectado:false`) | URL/token errados, relay sem o token no `.env`, ou agente fechado | confira `--server`, confira `.env` + restart do relay, religue o agente |
-| `node agent.js` no PC falha com SyntaxError (instalação manual) | o `curl -o agent.js` gravou um JSON de erro (rota `/download` 404) | copie `agente/agent.js` para `download/ponte-agent/` no relay; valide com `curl -fsS URL/api/ponte/download \| head -c 40` |
-| Local responde, público dá connection refused | relay subiu em outra porta (ex.: `PORT=3001`) e os curls/túnel apontam 3000 | alinhe a porta em TODOS os comandos (e no túnel) |
-| Ponte morreu sozinha horas depois | túnel efêmero (trycloudflare) mudou de URL ou morreu | reerga o túnel e religue o agente com `--server NOVA_URL --save` |
-| `TEMPO ESGOTADO` com agente conectado | baseline do operador maior que os ids da instância nova | apague `.ponte_since_<nome-da-lane>` na pasta do `ponte.py` (ou em `PONTE_STATE_DIR`, se definido) |
-| `TEMPO ESGOTADO` em modo supervisionado | prompt s/N + execução passaram da espera do operador | reenvie com `PONTE_WAIT_S=150+` (sem resposta na caixa, o agente auto-rejeita com erro próprio) |
-| `Você rejeitou o comando no terminal (resposta: n)` | ninguém confirmou a caixa s/N em 60 s | reenvie; **Diga assim:** "vai aparecer a caixa de novo — aperta `s` quando ela vier" |
-| Religuei com `npx ponte-local start` e ele segue executando sozinho | modo gravado no `ponte.config.json` pelo `--save` | edite o config (`"auto": false`) ou apague-o e religue com as flags desejadas; NUNCA `--auto=false` (ativa!) |
-| `Fila de comandos cheia` (429) | agente offline/travado acumulando além de 100 | religue o agente — pendentes <24h drenam sozinhos no reconnect |
-| Agente Windows "congela" com a janela normal | QuickEdit do console: clique dentro da janela congela o stdout | rode pelo `rodar.bat` (log em arquivo + QuickEdit off); `watchdog.bat` religa sozinho |
-| Relay reiniciou e perdeu fila/histórico | relay < 1.2.0 (estado só em RAM) | atualize o `relay/` do repo: snapshot em `.ponte-estado.json` sobrevive a restart |
-| `Fora do escopo` | caminho fora da home | só a home do usuário é permitida (Linux `/home/u/**`; Windows `C:\Users\u\**`) |
-| Pedaço de leitura falha | pedaço > 6 MB (`read_binary`) ou > 2 MB (`read_text`) | o ARQUIVO pode ter qualquer tamanho — reduza só o `maxBytes` do pedaço |
-| Comando some após rebuild do relay | URL de preview mudou | religue o agente com `--server NOVA_URL --save` |
+| `Lane "x" sem token — crie PONTE_TOKEN_… e reinicie o relay` (400 on /cmd) | nonexistent lane, token not loaded, or suffix > 32 characters (silently discarded) | create the line in `.env` and **RESTART the relay**; a name with `-` never comes from env — use `_`; shorten the suffix |
+| 401 on validation with the `.env` apparently right | inline comment after the value (`TOKEN=valor # nota`) dirties the header's `cut` | remove the comment from the value line, re-export the token, test again |
+| `Comando vazio` in `run_command` | wrong key in args | the key is **`command`**, not `comando` |
+| `Pasta protegida no caminho` | relative path resolved against the agent's CWD (its folder is blocked), or sensitive folder (`.ssh`, `.config`, …) | use an **absolute path** (`/home/u/...` or `C:\Users\u\...`); a sensitive folder is blocked even when absolute — respect that |
+| `Arquivo protegido (credenciais/config do agente)` | the file is the agent's own config/log or a known credential (`.env`, `.npmrc`, …) | it is not meant to be read; ask the user for what you need by another route |
+| PowerShell: "o termo curl não é reconhecido" or HTML response | `curl` without `.exe` became `Invoke-WebRequest` | use **`curl.exe`** (with the extension) |
+| PowerShell: "o termo node não é reconhecido" right after installing Node | the new PATH does not enter already-open windows | close ALL PowerShell windows, open a new one and repeat |
+| Agent does not connect (`conectado:false`) | wrong URL/token, relay without the token in `.env`, or agent closed | check `--server`, check `.env` + relay restart, reconnect the agent |
+| `node agent.js` on the PC fails with SyntaxError (manual install) | `curl -o agent.js` wrote an error JSON (`/download` route 404) | copy `agente/agent.js` to `download/ponte-agent/` on the relay; validate with `curl -fsS URL/api/ponte/download \| head -c 40` |
+| Local responds, public gives connection refused | relay came up on another port (e.g. `PORT=3001`) and the curls/tunnel point to 3000 | align the port in ALL commands (and in the tunnel) |
+| Bridge died on its own hours later | ephemeral tunnel (trycloudflare) changed URL or died | raise the tunnel again and reconnect the agent with `--server NOVA_URL --save` |
+| `TEMPO ESGOTADO` with agent connected | operator baseline larger than the new instance's ids | delete `.ponte_since_<nome-da-lane>` in the `ponte.py` folder (or in `PONTE_STATE_DIR`, if defined) |
+| `TEMPO ESGOTADO` in supervised mode | s/N prompt + execution passed the operator's wait | resend with `PONTE_WAIT_S=150+` (with no reply in the box, the agent auto-rejects with its own error) |
+| `Você rejeitou o comando no terminal (resposta: n)` | nobody confirmed the s/N box in 60 s | resend; **Say it like this:** "the box will appear again — press `s` when it comes" |
+| Reconnected with `npx ponte-local start` and it keeps running on its own | mode saved in `ponte.config.json` by `--save` | edit the config (`"auto": false`) or delete it and reconnect with the desired flags; NEVER `--auto=false` (it activates!) |
+| `Fila de comandos cheia` (429) | offline/stuck agent accumulating beyond 100 | reconnect the agent — pending <24h drain on their own on reconnect |
+| Windows agent "freezes" with the window normal | console QuickEdit: clicking inside the window freezes stdout | run via `rodar.bat` (log to file + QuickEdit off); `watchdog.bat` reconnects on its own |
+| Relay restarted and lost queue/history | relay < 1.2.0 (state only in RAM) | update the repo's `relay/`: the snapshot in `.ponte-estado.json` survives restart |
+| `Fora do escopo` | path outside home | only the user's home is allowed (Linux `/home/u/**`; Windows `C:\Users\u\**`) |
+| Read chunk fails | chunk > 6 MB (`read_binary`) or > 2 MB (`read_text`) | the FILE can be any size — reduce only the chunk's `maxBytes` |
+| Command disappears after relay rebuild | preview URL changed | reconnect the agent with `--server NOVA_URL --save` |
 
-## 8. Segurança e privacidade
+## 8. Security and privacy
 
-- **Escopo: a home do usuário.** Caminhos relativos resolvem contra o CWD do
-  agente (tipicamente `~/ponte-agent`) — use sempre caminho absoluto.
-- **Pastas sensíveis bloqueadas** (mesmo dentro da home): `.ssh`, `.gnupg`,
+- **Scope: the user's home.** Relative paths resolve against the CWD of the
+  agent (typically `~/ponte-agent`) — always use an absolute path.
+- **Sensitive folders blocked** (even inside home): `.ssh`, `.gnupg`,
   `.config`, `.password-store`, `.aws`, `.kube`, `.docker`, `.mozilla`,
-  `keyrings`, a pasta `ponte-agent`, e arquivos de credencial conhecidos
+  `keyrings`, the `ponte-agent` folder, and known credential files
   (`.env`, `.npmrc`, `.netrc`, `.git-credentials`, `.wgetrc`, `.pypirc`,
-  `.htpasswd`). Config e log do agente são bloqueados por caminho real (a
-  rotação do log, `ponte-log.jsonl.old`, também) e a config nasce 0600.
-- **Exclusão vai para a lixeira interna** do agente (XDG
-  `~/.local/share/Trash`, também no Windows) com `undo_last` — **não é** a
-  Lixeira do Windows. **Diga assim, se ele perguntar:** "eu apago para uma
-  lixeira interna do programinha, dá para desfazer — a Lixeira do Windows não
-  é usada."
-- **Log:** tudo que o agente executa fica em `ponte-log.jsonl` na pasta dele.
-- **Token sem aparecer no `ps`/histórico do shell:**
-  `PONTE_AGENT_TOKEN=… node agent.js --server URL` (a env só vale se a config
-  ainda não tem token; `--home` troca a pasta base do agente).
-- **O `.gitignore` do repo já cobre** `.env`, `.ponte-estado.json`,
-  `.ponte-seq`, `ponte-log.jsonl*`, `__pycache__/` e `*.pyc`. Se você usar
-  `worklog.md`, `db/` ou logs próprios no seu fork, adicione-os ANTES do
-  primeiro push (Lei 5).
+  `.htpasswd`). Agent config and log are blocked by real path (log
+  rotation, `ponte-log.jsonl.old`, too) and the config is born 0600.
+- **Deletion goes to the agent's internal trash** (XDG
+  `~/.local/share/Trash`, also on Windows) with `undo_last` — it is **not** the
+  Windows Recycle Bin. **Say it like this, if he asks:** "I delete to an internal trash of the little program, it can be undone — the Windows Recycle Bin is not used."
+- **Log:** everything the agent runs stays in `ponte-log.jsonl` in its folder.
+- **Token without showing in `ps`/shell history:**
+  `PONTE_AGENT_TOKEN=… node agent.js --server URL` (the env only counts if the config
+  does not have a token yet; `--home` changes the agent's base folder).
+- **The repo's `.gitignore` already covers** `.env`, `.ponte-estado.json`,
+  `.ponte-seq`, `ponte-log.jsonl*`, `__pycache__/` and `*.pyc`. If you use
+  `worklog.md`, `db/` or your own logs in your fork, add them BEFORE the
+  first push (Law 5).
 
-## Apêndice A — Operar uma ponte que já existe (sem hospedar)
+## Appendix A — Operating a bridge that already exists (without hosting)
 
-A ponte é API HTTP pura: com a **URL pública** e o **ADMIN_TOKEN** (peça a
-quem instalou), qualquer IA com `curl` opera de qualquer lugar. Valide e siga
-a mesma régua do capítulo 4:
+The bridge is a pure HTTP API: with the **public URL** and the **ADMIN_TOKEN** (ask
+whoever installed it), any AI with `curl` operates from anywhere. Validate and follow
+the same yardstick as chapter 4:
 
 ```bash
 export PONTE_URL=https://A-URL
@@ -1207,22 +1211,22 @@ curl -s "$PONTE_URL/api/ponte/results?since=76&lane=maquina_1" \
   -H "x-ponte-admin: $PONTE_ADMIN_TOKEN"
 ```
 
-As 5 Leis, a tabela de ações e os limites valem igual. Para uso permanente
-independente de plataforma, hospede o relay num serviço com domínio fixo
-(VPS, Render, Railway, Fly.io) e a URL nunca mais muda. O `RESTAURAR.md`
-cobre a RECONSTRUÇÃO no preview (a VM reseta e perde tudo); em VPS o desenho é
-o mesmo — Node 18+, `.env` com os `PONTE_TOKEN_*`, `PONTE_DATA_DIR` para o
-estado, HTTPS/domínio por conta do serviço — e as validações do Passo 3 valem
-iguais.
+The 5 Laws, the actions table and the limits apply equally. For permanent
+platform-independent use, host the relay on a service with a fixed domain
+(VPS, Render, Railway, Fly.io) and the URL never changes again. `RESTAURAR.md`
+covers REBUILDING on preview (the VM resets and loses everything); on a VPS the design is
+the same — Node 18+, `.env` with the `PONTE_TOKEN_*`, `PONTE_DATA_DIR` for the
+state, HTTPS/domain handled by the service — and the Step 3 validations apply
+equally.
 
-## Apêndice B — O que o usuário vê no terminal
+## Appendix B — What the user sees in the terminal
 
-No boot, arte **PONTE AGENTE** em blocos (terminal Linux UTF-8 e
-cmd/PowerShell do Windows 10+ com fonte Consolas; janela estreita (<65
-colunas) ou console antigo → banner ASCII — no Windows também com log de app;
-no Linux com saída redirecionada o banner Unicode é mantido). Toda ação em
-andamento mostra um spinner `⠏ rodando: <rótulo> (Ns)` (ASCII `|/-\` no cmd).
-Ao fim de cada `run_command`, uma caixa `output` com stdout, stderr e código
-de saída (truncada em 60/30 linhas — a IA continua recebendo o JSON completo;
-o corte é só visual). Sem TTY (saída redirecionada), o spinner fica desligado.
-Nada disso muda o protocolo nem os payloads.
+On boot, **PONTE AGENTE** art in blocks (Linux UTF-8 terminal and
+Windows 10+ cmd/PowerShell with Consolas font; narrow window (<65
+columns) or old console → ASCII banner — on Windows also with app log;
+on Linux with redirected output the Unicode banner is kept). Every action in
+progress shows a spinner `⠏ rodando: <rótulo> (Ns)` (ASCII `|/-\` in cmd).
+At the end of each `run_command`, an `output` box with stdout, stderr and exit
+code (truncated at 60/30 lines — the AI keeps receiving the full JSON;
+the cut is only visual). Without TTY (redirected output), the spinner stays off.
+None of this changes the protocol or the payloads.
